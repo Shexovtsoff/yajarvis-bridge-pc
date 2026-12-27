@@ -59,3 +59,9 @@ python main.py
 Для фонового запуска без консоли можно использовать `start.bat`.
 
 </details>
+
+## Используемые модели и лицензии
+
+- **[Silero VAD](https://github.com/snakers4/silero-vad)** (`models/silero_vad.onnx`) — **MIT License** ([`models/silero_vad-LICENSE`](models/silero_vad-LICENSE)).
+- **[openWakeWord](https://github.com/dscripka/openWakeWord)** (`models/oww.bin`, `models/wake_oww.bin`) — **Apache License 2.0** ([`models/openWakeWord-LICENSE`](models/openWakeWord-LICENSE)).
+- **WakeWord KWS** (`models/wake.bin`) — из проекта [YaJarvis](https://github.com/newfpv/YaJarvis).
