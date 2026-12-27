@@ -10,6 +10,13 @@ import subprocess
 import sys
 import webbrowser
 
+# Under PyInstaller console=False or pythonw.exe, sys.stdout/sys.stderr are None,
+# which crashes libraries calling .isatty() or .write().
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 # Ensure project root is on sys.path regardless of cwd
 APP_ROOT = Path(__file__).resolve().parent
 if str(APP_ROOT) not in sys.path:

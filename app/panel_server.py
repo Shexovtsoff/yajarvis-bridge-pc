@@ -291,7 +291,14 @@ class PanelServer:
         return f"http://{open_host}:{self.port}"
 
     def start(self) -> None:
-        cfg = uvicorn.Config(self._app, host=self.host, port=self.port, log_level="warning")
+        cfg = uvicorn.Config(
+            self._app,
+            host=self.host,
+            port=self.port,
+            log_level="warning",
+            log_config=None,
+            access_log=False,
+        )
         self._server = uvicorn.Server(cfg)
         self._thread = threading.Thread(target=self._server.run, name="panel-http", daemon=True)
         self._thread.start()
