@@ -1,0 +1,2658 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YaJarvis Bridge PC</title>
+  <link rel="icon" type="image/png" href="/icon.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <style>
+    :root {
+      --bg: #090d14;
+      --bg-glow-1: #162642;
+      --bg-glow-2: #1d1634;
+      --surface: #111724;
+      --surface-2: #182032;
+      --border: #253047;
+      --text: #eef2f8;
+      --muted: #8b98b2;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --accent-soft: rgba(56,189,248,.16);
+      --accent-ink: #7dd3fc;
+      --on-accent: #05101a;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --purple: #a855f7;
+    }
+    :root[data-theme="jarvis"] {
+      --bg: #111116;
+      --bg-glow-1: #2b1a12;
+      --bg-glow-2: #1b1512;
+      --surface: #1a1a21;
+      --surface-2: #22222a;
+      --border: #2a2a33;
+      --text: #ededf2;
+      --muted: #9c9cab;
+      --accent: #f47a2e;
+      --accent-2: #d85f16;
+      --accent-soft: rgba(244,122,46,.18);
+      --accent-ink: #ffb98f;
+      --on-accent: #ffffff;
+      --ok: #4ccf86;
+      --warn: #e2a336;
+      --err: #ff8a80;
+      --purple: #f47a2e;
+    }
+    :root[data-theme="emerald"] {
+      --bg: #0c1010;
+      --bg-glow-1: #10261e;
+      --bg-glow-2: #121c1d;
+      --surface: #131919;
+      --surface-2: #1b2424;
+      --border: #273434;
+      --text: #edf3f2;
+      --muted: #8da09d;
+      --accent: #34d399;
+      --accent-2: #059669;
+      --accent-soft: rgba(52,211,153,.16);
+      --accent-ink: #a7f3d0;
+      --on-accent: #04150f;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --err: #f87171;
+      --purple: #2dd4bf;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(circle at 20% -5%, var(--bg-glow-1) 0%, transparent 45%),
+        radial-gradient(circle at 82% 8%, var(--bg-glow-2) 0%, transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 16px 24px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .app {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      backdrop-filter: blur(10px);
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .brand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+    .pill.ok { color: #bbf7d0; border-color: rgba(34,197,94,.45); }
+    .pill.ok .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .pill.warn { color: #fde68a; border-color: rgba(245,158,11,.45); }
+    .pill.warn .dot { background: var(--warn); }
+    .pill.err { color: #fecaca; border-color: rgba(239,68,68,.45); }
+    .pill.err .dot { background: var(--err); }
+    .pill.gate { color: #bbf7d0; border-color: rgba(34,197,94,.5); background: rgba(20,83,45,.3); }
+    .pill.gate .dot { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      font: inherit; cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text);
+      padding: 7px 13px; border-radius: 10px;
+      font-size: 13px; font-weight: 600;
+      transition: background .15s, border-color .15s, transform .08s;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:hover:not(:disabled) { border-color: #3f5072; background: #202a40; }
+    button:active:not(:disabled) { transform: scale(.97); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent; color: var(--on-accent);
+    }
+    button.primary:hover:not(:disabled) { filter: brightness(1.07); }
+    button.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-ink);
+    }
+    button.danger {
+      border-color: rgba(239,68,68,.45);
+      color: #fecaca;
+      background: rgba(127,29,29,.28);
+    }
+    button.icon-btn {
+      padding: 7px 10px;
+    }
+    button.icon-btn svg { width: 16px; height: 16px; }
+
+    .card {
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      backdrop-filter: blur(10px);
+    }
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 276px 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 720px) { .stage-grid { grid-template-columns: 1fr; } }
+
+    /* Virtual Speaker */
+    .speaker-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .speaker-unit {
+      --led: #475569; --ha: rgba(56,189,248,.16); --hb: rgba(168,85,247,.12);
+      display: flex; flex-direction: column; align-items: center; width: 252px; user-select: none;
+    }
+    .speaker-unit[data-state="connected"] { --led: #38bdf8; --ha: rgba(56,189,248,.3); }
+    .speaker-unit[data-state="gate"] { --led: #22c55e; --ha: rgba(34,197,94,.42); }
+    .speaker-unit[data-state="listening"] { --led: #a855f7; --ha: rgba(168,85,247,.55); --hb: rgba(56,189,248,.45); }
+    .speaker-unit[data-state="speaking"], .speaker-unit[data-state="thinking"] { --led: #38bdf8; --ha: rgba(56,189,248,.52); --hb: rgba(168,85,247,.42); }
+
+    .speaker-top-wrap { position: relative; width: 244px; height: 244px; display: flex; align-items: center; justify-content: center; z-index: 2; }
+    .speaker-led {
+      position: absolute; inset: 0; border-radius: 50%; padding: 4px;
+      background: conic-gradient(from 0deg, var(--led), rgba(56,189,248,.3), var(--led), rgba(168,85,247,.3), var(--led));
+      opacity: .55; box-shadow: 0 0 22px var(--ha), 0 0 38px var(--hb);
+      transition: opacity .25s;
+    }
+    .speaker-led::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--surface); }
+    .speaker-unit[data-state="listening"] .speaker-led,
+    .speaker-unit[data-state="thinking"] .speaker-led {
+      opacity: 1; background: conic-gradient(from 0deg, #a855f7, #38bdf8, #ec4899, #818cf8, #a855f7);
+      animation: spin 2.2s linear infinite;
+    }
+    .speaker-unit[data-state="speaking"] .speaker-led {
+      opacity: .95; background: conic-gradient(from 0deg, #38bdf8, #a855f7, #22d3ee, #38bdf8);
+      animation: spin 4s linear infinite;
+    }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .speaker-top {
+      position: relative; width: 226px; height: 226px; border-radius: 50%;
+      background: radial-gradient(circle at 38% 28%, #2a3140 0%, #171c26 52%, #0e121a 100%);
+      border: 1px solid rgba(148,163,184,.16);
+      box-shadow: inset 0 2px 5px rgba(255,255,255,.08), inset 0 -10px 20px rgba(0,0,0,.55), 0 18px 34px rgba(0,0,0,.55);
+    }
+    .deck-btn {
+      position: absolute; width: 44px; height: 44px; padding: 0; border-radius: 50%;
+      border: 1px solid rgba(148,163,184,.18);
+      background: radial-gradient(circle at 35% 30%, #262e3e 0%, #141923 100%);
+      color: #cbd5e1;
+      transform: var(--btn-tx, none);
+      transform-origin: center center;
+      transition: background .15s, border-color .15s, box-shadow .15s, transform .12s cubic-bezier(.22,.9,.32,1);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,.08), 0 4px 10px rgba(0,0,0,.45);
+    }
+    .deck-btn:active:not(:disabled) {
+      transform: var(--btn-tx, none) scale(.92);
+    }
+    .deck-btn svg { width: 19px; height: 19px; pointer-events: none; }
+    .deck-btn.top {
+      --btn-tx: translateX(-50%);
+      top: 12px; left: 50%;
+      color: #d8b4fe; border-color: rgba(168,85,247,.42);
+      background: radial-gradient(circle at 35% 30%, #372554 0%, #1a1529 100%);
+    }
+    .deck-btn.top.active-dialog {
+      border-color: #22d3ee; color: #fff;
+      background: radial-gradient(circle at 35% 30%, #6d28d9 0%, #0e7490 100%);
+      box-shadow: 0 0 16px rgba(168,85,247,.7);
+    }
+    .deck-btn.left { --btn-tx: translateY(-50%); left: 12px; top: 50%; }
+    .deck-btn.right { --btn-tx: translateY(-50%); right: 12px; top: 50%; }
+    .deck-btn.bottom { --btn-tx: translateX(-50%); bottom: 12px; left: 50%; }
+    .deck-btn.bottom.active-playing { color: #7dd3fc; border-color: rgba(56,189,248,.6); }
+
+    .mic-center-btn {
+      --btn-tx: translate(-50%, -50%);
+      position: absolute; top: 50%; left: 50%; transform: var(--btn-tx);
+      transform-origin: center center;
+      width: 82px; height: 82px; border-radius: 50%; padding: 0;
+      border: 1.5px solid rgba(148,163,184,.25);
+      background: radial-gradient(circle at 40% 30%, #1f293b 0%, #0d131d 100%);
+      flex-direction: column; gap: 3px;
+      transition: background .15s, border-color .15s, box-shadow .18s, transform .12s cubic-bezier(.22,.9,.32,1);
+      box-shadow: 0 8px 20px rgba(0,0,0,.55);
+    }
+    .mic-center-btn:active:not(:disabled) {
+      transform: var(--btn-tx) scale(.94);
+    }
+    .mic-center-btn svg { width: 26px; height: 26px; pointer-events: none; }
+    .mic-center-btn span { font-size: 10px; color: var(--muted); pointer-events: none; }
+    .mic-center-btn.live { border-color: #22d3ee; color: #e0f2fe; box-shadow: 0 0 0 4px rgba(34,211,238,.2), 0 0 18px rgba(34,211,238,.4); }
+    .mic-center-btn.live span { color: #7dd3fc; }
+    .mic-center-btn.muted { border-color: rgba(239,68,68,.65); color: #fecaca; background: radial-gradient(circle at 40% 30%, #3b1820 0%, #160a0d 100%); box-shadow: 0 0 0 3px rgba(239,68,68,.18); }
+    .mic-center-btn.muted span { color: #fca5a5; }
+
+    .speaker-body {
+      position: relative; width: 208px; height: 92px; margin-top: -22px;
+      border-radius: 14px 14px 36px 36px / 12px 12px 26px 26px;
+      background:
+        repeating-radial-gradient(circle at 0 0, rgba(255,255,255,.03) 0 1px, transparent 1px 4px),
+        linear-gradient(90deg, #0b0e14 0%, #1c2230 24%, #242b3c 50%, #171c28 78%, #0a0d12 100%);
+      border: 1px solid rgba(148,163,184,.12); border-top: none;
+      box-shadow: inset 0 -12px 20px rgba(0,0,0,.6), 0 22px 28px -8px rgba(0,0,0,.7);
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding-bottom: 14px;
+    }
+    .eq-bars { display: flex; align-items: flex-end; gap: 5px; height: 22px; }
+    .eq-bar { width: 5px; height: 4px; border-radius: 999px; background: linear-gradient(180deg, #38bdf8, #a855f7); opacity: .75; transition: height .08s; }
+    .speaker-front-state {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+      color: var(--muted); background: rgba(7,10,16,.55); border: 1px solid rgba(148,163,184,.14);
+      padding: 3px 11px; border-radius: 999px;
+    }
+    .speaker-vol-badge {
+      font-size: 11.5px; font-weight: 600; color: var(--accent-ink);
+      background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      padding: 2px 10px; border-radius: 999px; font-variant-numeric: tabular-nums;
+    }
+    .speaker-oled {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(.92);
+      width: 82px; height: 82px; border-radius: 50%;
+      background: rgba(7,10,16,.94); border: 1.5px solid rgba(56,189,248,.55);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; font-weight: 800; color: #e0f2fe; font-variant-numeric: tabular-nums;
+      opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 4;
+    }
+    .speaker-oled.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* Brain Jar Skin */
+    .skin-toggle {
+      display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px;
+      background: var(--bg); border: 1px solid var(--border); margin-top: 2px;
+    }
+    .skin-toggle button {
+      border: 0; background: transparent; color: var(--muted);
+      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .skin-toggle button.active {
+      background: var(--accent-soft); color: var(--accent-ink);
+    }
+    .brain-jar-unit {
+      position: relative; width: 248px; display: none; flex-direction: column; align-items: center;
+      user-select: none;
+    }
+    .speaker-col[data-skin="brain_jar"] .speaker-unit { display: none; }
+    .speaker-col[data-skin="brain_jar"] .brain-jar-unit { display: flex; }
+    .brain-jar-stage {
+      position: relative; width: 248px; height: 298px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brain-jar-stage canvas { width: 248px; height: 298px; display: block; }
+    .jar-state-pill {
+      position: absolute; top: 8px; right: 12px;
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+      color: var(--accent-ink); background: rgba(7,10,16,.72);
+      border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+      padding: 2px 8px; border-radius: 999px; pointer-events: none;
+    }
+    .jar-controls {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      margin-top: -10px; z-index: 2;
+    }
+    .jar-ctrl-btn {
+      width: 34px; height: 34px; padding: 0; border-radius: 50%;
+      background: color-mix(in srgb, var(--surface-2) 92%, #000);
+      border: 1px solid var(--border); color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .jar-ctrl-btn svg { width: 15px; height: 15px; pointer-events: none; }
+    .jar-ctrl-btn.mic-live { border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 0 12px var(--accent-soft); }
+    .jar-ctrl-btn.mic-muted { border-color: var(--err); color: var(--err); }
+    .jar-ctrl-btn.active-playing { border-color: var(--accent); color: var(--accent-ink); }
+    .jar-oled {
+      position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%) scale(.9);
+      width: 78px; height: 78px; border-radius: 50%;
+      background: rgba(7,10,16,.9); border: 1.5px solid var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums;
+      opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 5;
+    }
+    .jar-oled.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+    /* Controls & Meters */
+    .controls-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    .quick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 540px) { .meters { grid-template-columns: 1fr; } }
+    .meter-box {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .meter-top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); gap: 8px; }
+    .meter-top b { color: var(--text); }
+    .bar-bg { position: relative; height: 7px; border-radius: 999px; background: #1a2232; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; border-radius: 999px; transition: width .07s linear; background: linear-gradient(90deg, #38bdf8, #22c55e); }
+    .bar-fill.vad { background: linear-gradient(90deg, #10b981, #4ade80); }
+    .bar-fill.wake { background: linear-gradient(90deg, #818cf8, #a855f7); }
+    .bar-fill.rx { background: linear-gradient(90deg, #a855f7, #38bdf8); }
+    .bar-thr { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.75); }
+    .meter-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .vol-row { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+    .vol-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+    .music-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 12px; border-top: 1px solid var(--border);
+    }
+    .media-btns { display: flex; align-items: center; gap: 6px; }
+    .routes { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .routes-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+    .route-btn { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+
+    /* Log */
+    details {
+      background: rgba(17, 23, 36, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 14px;
+    }
+    details summary { cursor: pointer; font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 2px 0; user-select: none; }
+    .log-box {
+      margin-top: 8px; max-height: 150px; overflow-y: auto;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 11px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; line-height: 1.5;
+    }
+    .log-line.warn { color: #fde68a; }
+    .log-line.err { color: #fca5a5; }
+
+    /* Modals */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(3,7,14,.74); backdrop-filter: blur(5px);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 720px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+      max-height: 90vh; overflow-y: auto; overflow-x: hidden; box-shadow: 0 24px 64px rgba(0,0,0,.6);
+    }
+    .modal.narrow { max-width: 480px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .modal-head h3 { margin: 0; font-size: 17px; }
+
+    /* Tabs inside Settings modal */
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 12px; font-size: 13px; }
+    .tab-btn.active { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 640px) { .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); } }
+    .stack { display: flex; flex-direction: column; gap: 12px; }
+    label.field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); min-width: 0; max-width: 100%; }
+    input[type="text"], input[type="number"], input[type="password"], select {
+      font: inherit; font-size: 13px; color: var(--text);
+      background: var(--bg); border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 10px; outline: none; width: 100%; min-width: 0; max-width: 100%;
+    }
+    select { text-overflow: ellipsis; }
+    input:focus, select:focus { border-color: var(--accent); }
+    label.check {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12.5px; color: var(--text); cursor: pointer; user-select: none;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 8px 11px;
+    }
+    label.check input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+    .range-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+    .range-head { display: flex; justify-content: space-between; }
+    .range-head b { color: var(--text); }
+    .range-field input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .hint.ok { color: #86efac; }
+    .hint.err { color: #fca5a5; }
+
+    /* Output Picker + Stereo Pair */
+    .op-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .op-presets.single { grid-template-columns: 1fr; }
+    .op-group-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 4px 0 -4px; }
+    .op-list { display: flex; flex-direction: column; gap: 8px; }
+    .op-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--border); font-weight: 600;
+    }
+    .op-row.checked { border-color: rgba(56,189,248,.65); background: rgba(14,116,144,.18); }
+    .op-row-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .op-row-ic { width: 22px; height: 22px; color: var(--accent); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+    .op-row-ic svg { width: 20px; height: 20px; }
+    .op-row-sub { font-size: 11px; color: var(--muted); display: block; font-weight: 400; }
+    .op-ch-badge {
+      display: inline-block; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 6px;
+      background: rgba(168,85,247,.28); color: #e9d5ff; margin: 0 4px;
+    }
+    .op-check {
+      width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #475569;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 12px;
+    }
+    .op-row.checked .op-check { background: var(--accent); border-color: var(--accent); color: #05101a; font-weight: 900; }
+    .op-radio {
+      width: 18px; height: 18px; border-radius: 50%; border: 2px solid #475569; flex-shrink: 0;
+    }
+    .op-radio.checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 42%, transparent 48%); }
+    .op-card {
+      background: rgba(14, 116, 144, .14); border: 1px solid rgba(56,189,248,.4);
+      border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .op-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .op-follower {
+      background: rgba(120,53,15,.25); border: 1px solid rgba(245,158,11,.45);
+      border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; color: #fde68a;
+    }
+    .op-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Top view switcher */
+    .nav-switch {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 11px; padding: 3px;
+    }
+    .nav-switch button {
+      border: none; background: transparent; color: var(--muted);
+      padding: 5px 12px; font-size: 12.5px; border-radius: 8px;
+    }
+    .nav-switch button.active { background: var(--surface-2); color: var(--text); }
+    .view-pane { display: none !important; }
+    .view-pane.active { display: block !important; }
+    .player-card.view-pane.active { display: flex !important; }
+
+    /* YaJarvis-style Player */
+    .player-card {
+      position: relative; overflow: hidden;
+      background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--border);
+      border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 16px;
+    }
+    .player-subtabs {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      border-bottom: 1px solid var(--border); padding-bottom: 12px;
+    }
+    .subtab-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .subtab-btn { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 12px; font-size: 13px; border-radius: 9px; }
+    .subtab-btn.active { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+    .player-subpane { display: none; }
+    .player-subpane.active { display: block; }
+
+    .np-wrap {
+      position: relative; display: grid; grid-template-columns: 220px 1fr; gap: 22px; align-items: center;
+    }
+    @media (max-width: 680px) { .np-wrap { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+    .np-cover {
+      width: 220px; height: 220px; border-radius: 18px; overflow: hidden; position: relative;
+      background: linear-gradient(135deg, #1b273d, #23193b);
+      border: 1px solid rgba(148,163,184,.18);
+      box-shadow: 0 18px 42px rgba(0,0,0,.55);
+      display: flex; align-items: center; justify-content: center; color: #475569;
+    }
+    .np-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .np-cover svg { width: 64px; height: 64px; opacity: .55; }
+    .np-info { display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; }
+    .np-source {
+      display: inline-flex; align-self: flex-start; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+      color: var(--accent-ink); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    @media (max-width: 680px) { .np-source { align-self: center; } }
+    .np-title { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+    .np-author { font-size: 14.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+
+    .np-seek-wrap { display: flex; flex-direction: column; gap: 5px; }
+    .np-seek-wrap input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .np-times { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .np-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    @media (max-width: 680px) { .np-transport { justify-content: center; } }
+    .np-btn-round {
+      width: 42px; height: 42px; padding: 0; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: #cbd5e1; outline: none;
+    }
+    .np-btn-round.secondary { width: 40px; height: 40px; }
+    .np-btn-round svg { width: 18px; height: 18px; pointer-events: none; display: block; }
+    .np-btn-round:focus-visible, .np-btn-main:focus-visible {
+      box-shadow: 0 0 0 2px rgba(56,189,248,.65);
+    }
+    .np-btn-main {
+      width: 54px; height: 54px; padding: 0; border-radius: 50%; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-color: transparent; color: var(--on-accent); outline: none;
+      box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 34%, transparent);
+    }
+    .np-btn-main svg { width: 22px; height: 22px; pointer-events: none; display: block; }
+    .np-sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+    .np-btn-round.liked { color: #f43f5e; border-color: rgba(244,63,94,.45); background: rgba(244,63,94,.14); }
+    .np-btn-round.on { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--accent-soft); }
+
+    .track-list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+    .track-row {
+      display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+      padding: 8px 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+      font-weight: 500;
+    }
+    .track-row:hover { border-color: rgba(56,189,248,.45); background: rgba(24,32,50,.9); }
+    .track-thumb {
+      width: 42px; height: 42px; border-radius: 8px; object-fit: cover; flex-shrink: 0;
+      background: #1a2232;
+    }
+    .track-thumb-fallback {
+      width: 42px; height: 42px; border-radius: 8px; flex-shrink: 0;
+      background: linear-gradient(135deg, #1b2844, #281b42);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 18px; color: #7dd3fc;
+    }
+    .track-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .track-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-dur { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .search-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .search-bar input { flex: 1; min-width: 180px; }
+    .login-card {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin: 12px auto;
+    }
+    .pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .pl-card {
+      display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px;
+      background: var(--bg); border: 1px solid var(--border); text-align: left;
+    }
+    .pl-card:hover { border-color: rgba(56,189,248,.45); background: rgba(24,32,50,.9); }
+    .pl-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #1a2232; }
+    .pl-cover-fallback {
+      width: 100%; aspect-ratio: 1; border-radius: 8px;
+      background: linear-gradient(135deg, #1b2844, #281b42);
+      display: flex; align-items: center; justify-content: center; color: #7dd3fc; font-size: 32px;
+    }
+    .pl-card b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+    .pl-card small { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+    .np-backdrop {
+      position: absolute; inset: -30px; background-size: cover; background-position: center;
+      filter: blur(46px) saturate(1.4); opacity: .22; pointer-events: none; transition: opacity .35s;
+    }
+    .player-subtabs, #plBody, #plLoginBox { position: relative; z-index: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-row">
+          <img src="/icon.png" alt="" style="width:28px;height:28px;border-radius:50%;flex-shrink:0">
+          <h1>YaJarvis Bridge PC</h1>
+          <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Отключено</span></span>
+          <span id="gatePill" class="pill"><span class="dot"></span><span id="gateText">VAD: ожидание</span></span>
+        </div>
+        <div id="subtitle" class="subtitle">Фоновый виджет · Silero VAD → WakeWord «Джарвис»</div>
+      </div>
+      <div class="header-actions">
+        <div class="nav-switch" role="tablist">
+          <button id="navSpeakerBtn" class="active" type="button">Колонка</button>
+          <button id="navPlayerBtn" type="button">Плеер</button>
+          <button id="navAllBtn" type="button">Всё</button>
+        </div>
+        <button id="toggleWidgetBtn" type="button" title="Показать / скрыть плавающий виджет">Виджет</button>
+        <button id="settingsBtn" class="icon-btn" type="button" title="Настройки">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          Настройки
+        </button>
+        <button id="connectBtn" class="primary" type="button">Подключиться</button>
+        <button id="disconnectBtn" type="button" style="display:none">Отключить</button>
+      </div>
+    </header>
+
+    <section id="viewSpeaker" class="card view-pane active">
+      <div class="stage-grid">
+        <div id="speakerCol" class="speaker-col" data-skin="classic">
+          <div id="speakerUnit" class="speaker-unit" data-state="idle">
+            <div class="speaker-top-wrap">
+              <div class="speaker-led"></div>
+              <div class="speaker-top">
+                <button id="triggerBtn" class="deck-btn top" title="Активировать / остановить Джарвиса">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>
+                </button>
+                <button id="volDownBtn" class="deck-btn left" title="Тише на физической колонке (−10%)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="6" y1="12" x2="18" y2="12"/></svg>
+                </button>
+                <button id="volUpBtn" class="deck-btn right" title="Громче на физической колонке (+10%)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="6" x2="12" y2="18"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
+                </button>
+                <button id="pauseBtn" class="deck-btn bottom" title="Play / Pause">
+                  <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="8,5 19,12 8,19"/></svg>
+                </button>
+                <button id="micBtn" class="mic-center-btn" title="Прямой микрофон">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>
+                  <span id="micLabel">Выкл</span>
+                </button>
+                <div id="speakerOled" class="speaker-oled">60%</div>
+              </div>
+            </div>
+            <div class="speaker-body">
+              <div id="eqBars" class="eq-bars">
+                <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+                <span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span><span class="eq-bar"></span>
+              </div>
+              <div id="frontState" class="speaker-front-state">Ожидание</div>
+            </div>
+          </div>
+          <div id="brainJarUnit" class="brain-jar-unit" data-state="idle">
+            <div id="brainJarStage" class="brain-jar-stage" title="Нажмите, чтобы активировать или остановить Джарвиса">
+              <canvas id="brainCanvas" width="496" height="596"></canvas>
+              <span id="jarStatePill" class="jar-state-pill">Ожидание</span>
+              <div id="jarOled" class="jar-oled">60%</div>
+            </div>
+            <div class="jar-controls">
+              <button id="jarVolDown" class="jar-ctrl-btn" type="button" title="Тише на колонке (−10%)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="6" y1="12" x2="18" y2="12"/></svg>
+              </button>
+              <button id="jarMicBtn" class="jar-ctrl-btn" type="button" title="Микрофон вкл/выкл">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>
+              </button>
+              <button id="jarPlayBtn" class="jar-ctrl-btn" type="button" title="Play / Pause">
+                <svg id="jarPlayIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="8,5 19,12 8,19"/></svg>
+              </button>
+              <button id="jarVolUp" class="jar-ctrl-btn" type="button" title="Громче на колонке (+10%)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="6" x2="12" y2="18"/><line x1="6" y1="12" x2="18" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="spkVolBadge" class="speaker-vol-badge">Колонка: —%</div>
+          <div class="skin-toggle" role="group" aria-label="Скин колонки">
+            <button id="skinClassicBtn" type="button" class="active">Классика</button>
+            <button id="skinJarBtn" type="button">Колба</button>
+          </div>
+        </div>
+
+        <div class="controls-col">
+          <div class="quick-row">
+            <button id="wwToggleBtn" type="button">WakeWord: ВКЛ</button>
+            <button id="outputPickerBtn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7.5" r="1"/></svg>
+              Вывод: <span id="outputLabel">Колонка</span>
+            </button>
+            <span id="hkHint" class="pill" style="font-size:11px">Ctrl+Alt+Space</span>
+          </div>
+
+          <div class="meters">
+            <div class="meter-box">
+              <div class="meter-top"><b>Silero VAD (речь)</b><span id="vadVal">0.00</span></div>
+              <div class="bar-bg"><div id="vadBar" class="bar-fill vad"></div><div id="vadThr" class="bar-thr" style="left:50%"></div></div>
+              <div class="meter-meta"><span id="vadEngineLbl">silero</span><span id="vadStateLbl">Тишина</span></div>
+            </div>
+            <div class="meter-box">
+              <div class="meter-top"><b>WakeWord «Джарвис»</b><span id="wakeVal">0.00</span></div>
+              <div class="bar-bg"><div id="wakeBar" class="bar-fill wake"></div><div id="wakeThr" class="bar-thr" style="left:50%"></div></div>
+              <div class="meter-meta"><span id="wakeEngineLbl">oww</span><span id="lastWakeLbl">—</span></div>
+            </div>
+            <div class="meter-box">
+              <div class="meter-top"><b>Микрофон ПК</b><span id="micStateLbl">Мониторинг</span></div>
+              <div class="bar-bg"><div id="micBar" class="bar-fill"></div></div>
+              <div class="meter-meta"><span id="micGainBadge">16 кГц · 1.0×</span><span id="txCount">0 пак.</span></div>
+            </div>
+            <div class="meter-box">
+              <div class="meter-top"><b>Звук на ПК</b><span id="rxStateLbl">Нет потока</span></div>
+              <div class="bar-bg"><div id="rxBar" class="bar-fill rx"></div></div>
+              <div class="meter-meta"><span id="rxFormatLbl">—</span><span id="syncLbl">Синхр.: —</span></div>
+            </div>
+          </div>
+
+          <div class="vol-row">
+            <button id="muteBtn" type="button" style="padding:5px 10px;font-size:12px" title="Заглушить звук на ПК">Звук ПК</button>
+            <input id="volSlider" type="range" min="0" max="150" value="85">
+            <b id="volText" style="min-width:40px;text-align:right;color:var(--text)">85%</b>
+          </div>
+
+          <div class="music-bar">
+            <div class="media-btns">
+              <button id="prevBtn" type="button" title="Предыдущий трек">⏮</button>
+              <button id="playPauseBtn" class="primary" type="button">▶ Play / Pause</button>
+              <button id="nextBtn" type="button" title="Следующий трек">⏭</button>
+            </div>
+            <div class="routes">
+              <span class="routes-label">Ответ:</span>
+              <button class="route-btn" data-route="self" type="button">ПК</button>
+              <button class="route-btn" data-route="station" type="button">Колонка</button>
+              <button class="route-btn" data-route="both" type="button">Обе</button>
+              <button class="route-btn" data-route="all" type="button">Все</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="viewPlayer" class="player-card view-pane">
+      <div id="npBackdrop" class="np-backdrop"></div>
+      <div class="player-subtabs">
+        <div class="subtab-group">
+          <button class="subtab-btn active" data-ptab="now" type="button">Сейчас играет</button>
+          <button class="subtab-btn" data-ptab="queue" type="button">Очередь</button>
+          <button class="subtab-btn" data-ptab="search" type="button">Поиск</button>
+          <button class="subtab-btn" data-ptab="library" type="button">Медиатека</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="plRefreshBtn" type="button" style="padding:5px 10px;font-size:12px">Обновить</button>
+          <button id="plOutputsBtn" type="button" style="padding:5px 10px;font-size:12px">Вывод</button>
+          <button id="plLogoutBtn" type="button" style="padding:5px 10px;font-size:12px;display:none">Выйти</button>
+        </div>
+      </div>
+
+      <div id="plLoginBox" class="login-card" style="display:none">
+        <h3 style="margin:0;font-size:16px">Вход в HTTP API колонки</h3>
+        <div id="plLoginHint" class="hint">Введите пароль веб-панели YaJarvis (порт 8080), чтобы видеть обложки, треки, очередь, поиск и плейлисты.</div>
+        <div class="grid-2">
+          <label class="field">IP колонки<input id="plHost" type="text" placeholder="192.168.1.31"></label>
+          <label class="field">Порт панели<input id="plPort" type="number" min="1" max="65535" value="8080"></label>
+        </div>
+        <label class="field">Пароль веб-панели<input id="plPassword" type="password" placeholder="Пароль панели YaJarvis"></label>
+        <button id="plLoginBtn" class="primary" type="button">Войти и загрузить плеер</button>
+        <div id="plLoginErr" class="hint err"></div>
+      </div>
+
+      <div id="plBody">
+        <div id="ptab-now" class="player-subpane active">
+          <div class="np-wrap">
+            <div class="np-cover">
+              <img id="npArt" alt="" style="display:none">
+              <svg id="npArtFallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+            <div class="np-info">
+              <span id="npSource" class="np-source">Плеер</span>
+              <h2 id="npTitle" class="np-title">Ничего не играет</h2>
+              <div id="npAuthor" class="np-author">Нажмите Play или найдите трек во вкладке «Поиск»</div>
+              <div class="np-seek-wrap">
+                <input id="npSeek" type="range" min="0" max="100" value="0" disabled>
+                <div class="np-times"><span id="npPos">0:00</span><span id="npDur">0:00</span></div>
+              </div>
+              <div class="np-transport">
+                <button id="npPrevBtn" class="np-btn-round" type="button" title="Предыдущий">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="6" width="2.6" height="12" rx="1"/><polygon points="19,6 9,12 19,18"/></svg>
+                </button>
+                <button id="npPlayBtn" class="np-btn-main" type="button" title="Play / Pause">
+                  <svg id="npPlayIcon" viewBox="0 0 24 24" fill="currentColor"><polygon points="8,5 19,12 8,19"/></svg>
+                </button>
+                <button id="npNextBtn" class="np-btn-round" type="button" title="Следующий">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5,6 15,12 5,18"/><rect x="16.4" y="6" width="2.6" height="12" rx="1"/></svg>
+                </button>
+                <span class="np-sep" aria-hidden="true"></span>
+                <button id="npLikeBtn" class="np-btn-round secondary" type="button" title="Нравится">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.6-9.5-9.1C1 8 3 4.5 6.8 4.5c2 0 3.7 1.1 5.2 2.9 1.5-1.8 3.2-2.9 5.2-2.9 3.8 0 5.8 3.5 4.3 6.9-2 4.5-9.5 9.1-9.5 9.1z"/></svg>
+                </button>
+                <button id="npRepeatBtn" class="np-btn-round secondary" type="button" title="Повтор">
+                  <svg id="npRepeatIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                </button>
+                <button id="npRadioBtn" class="np-btn-round secondary" type="button" title="Волна / похожие">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>
+                </button>
+              </div>
+              <div class="vol-row" style="margin-top:4px">
+                <span style="min-width:110px">Громкость колонки</span>
+                <input id="npSpkVol" type="range" min="0" max="100" step="10" value="50">
+                <b id="npSpkVolVal" style="min-width:40px;text-align:right;color:var(--text)">50%</b>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="ptab-queue" class="player-subpane">
+          <div class="op-group-label" style="margin-bottom:8px">Далее в очереди</div>
+          <div id="plQueueList" class="track-list"><div class="hint">Очередь пуста.</div></div>
+          <div class="op-group-label" style="margin:14px 0 8px">История</div>
+          <div id="plHistoryList" class="track-list"><div class="hint">История пуста.</div></div>
+        </div>
+
+        <div id="ptab-search" class="player-subpane">
+          <div class="search-bar">
+            <input id="plSearchInput" type="text" placeholder="Поиск трека или исполнителя…">
+            <select id="plSearchSource" style="width:auto;min-width:140px"></select>
+            <button id="plSearchBtn" class="primary" type="button">Найти</button>
+          </div>
+          <div id="plSearchResults" class="track-list"><div class="hint">Введите запрос для поиска.</div></div>
+        </div>
+
+        <div id="ptab-library" class="player-subpane">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <select id="plLibSource" style="width:auto;min-width:160px"></select>
+            <b id="plLibHeading" style="display:none;font-size:13.5px;flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b>
+            <button id="plLibBackBtn" type="button" style="display:none">← К плейлистам</button>
+          </div>
+          <div id="plLibGrid" class="pl-grid"></div>
+          <div id="plLibTracks" class="track-list" style="display:none"></div>
+        </div>
+      </div>
+    </section>
+
+    <details>
+      <summary>Журнал событий</summary>
+      <div id="logBox" class="log-box"></div>
+    </details>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-bg">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Настройки</h3>
+        <button id="closeSettingsBtn" type="button">Закрыть</button>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="vad" type="button">VAD и WakeWord</button>
+        <button class="tab-btn" data-tab="audio" type="button">Аудио и виджет</button>
+        <button class="tab-btn" data-tab="conn" type="button">Подключение</button>
+        <button class="tab-btn" data-tab="hotkeys" type="button">Горячие клавиши</button>
+      </div>
+
+      <div id="tab-conn" class="tab-pane">
+        <div class="grid-3">
+          <label class="field">IP или адрес колонки<input id="cfgHost" type="text" placeholder="192.168.1.31"></label>
+          <label class="field">Порт WS плагина<input id="cfgPort" type="number" min="1" max="65535" value="8095"></label>
+          <label class="field">Путь WS<input id="cfgWsPath" type="text" value="/ws"></label>
+        </div>
+        <label class="field" style="margin-top:12px">
+          <span>Токен узла <span id="tokenHint" style="color:var(--accent)"></span></span>
+          <input id="cfgToken" type="password" placeholder="Плагины → Аудиомост → Создать ключ (пусто = не менять)">
+        </label>
+        <div class="grid-2" style="margin-top:12px;align-items:end">
+          <label class="field"><span>Порт HTTP панели (для плеера)</span><input id="cfgPanelPort" type="number" min="1" max="65535" value="8080"></label>
+          <label class="field"><span>Пароль панели <span id="panelPwHint" style="color:var(--accent)"></span></span><input id="cfgPanelPw" type="password" placeholder="Пусто = не менять"></label>
+        </div>
+        <div class="actions-row">
+          <button id="saveConnBtn" class="primary" type="button">Сохранить и подключиться</button>
+          <button id="importLegacyBtn" type="button">Импортировать из client/node_config.json</button>
+          <button id="healthBtn" type="button">Проверить мост</button>
+        </div>
+        <div id="connMsg" class="hint" style="margin-top:8px"></div>
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <b style="font-size:13.5px">Веб-панель ПК (локальный сервер)</b>
+            <span id="panelBindPill" class="pill ok"><span class="dot"></span><span id="panelBindText">—</span></span>
+          </div>
+          <div class="grid-2" style="align-items:end">
+            <label class="field">IP веб-панели<input id="cfgLocalHost" type="text" placeholder="127.0.0.1 или 0.0.0.0"></label>
+            <label class="field">Порт веб-панели<input id="cfgLocalPort" type="number" min="1" max="65535" value="8775"></label>
+          </div>
+          <div class="actions-row" style="margin-top:10px">
+            <button id="savePanelBtn" class="primary" type="button">Сохранить IP и порт</button>
+            <a id="panelBindLink" href="http://127.0.0.1:8775" target="_blank" rel="noopener" style="font-size:12px;color:var(--accent);text-decoration:none;align-self:center"></a>
+          </div>
+          <div id="panelNetMsg" class="hint" style="margin-top:6px">Для доступа по локальной сети укажите <code>0.0.0.0</code>. Изменение IP или порта применится после перезапуска приложения.</div>
+        </div>
+      </div>
+
+      <div id="tab-vad" class="tab-pane active">
+        <div class="grid-2">
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <label class="check"><input id="vadEnabled" type="checkbox"><span>VAD перед WakeWord (только на речь)</span></label>
+            <label class="field">Движок VAD
+              <select id="vadEngine">
+                <option value="silero">Silero VAD (ONNX)</option>
+                <option value="rms">RMS (порог громкости)</option>
+              </select>
+            </label>
+            <div class="range-field">
+              <div class="range-head"><span>Порог речи Silero VAD</span><b id="vadThrVal">0.50</b></div>
+              <input id="vadThreshold" type="range" min="0.1" max="0.95" step="0.05" value="0.5">
+            </div>
+            <div class="grid-2">
+              <label class="field">Удержание (мс)<input id="vadHangover" type="number" min="200" max="5000" step="100" value="1400"></label>
+              <label class="field">Пре-буфер (мс)<input id="vadPreroll" type="number" min="160" max="2000" step="80" value="960"></label>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <label class="check"><input id="wwEnabled" type="checkbox"><span>Фоновый WakeWord «Джарвис»</span></label>
+            <label class="field">Модель WakeWord
+              <select id="wwEngine">
+                <option value="oww">openWakeWord (точнее)</option>
+                <option value="kws">ConvNet wake.bin (лёгкая)</option>
+              </select>
+            </label>
+            <div class="range-field">
+              <div class="range-head"><span>Чувствительность</span><b id="wwSensVal">5 / 10</b></div>
+              <input id="wwSens" type="range" min="1" max="10" step="1" value="5">
+            </div>
+            <div class="range-field">
+              <div class="range-head"><span>Поправка при музыке</span><b id="wwMusicOffVal">-2</b></div>
+              <input id="wwMusicOff" type="range" min="-6" max="2" step="1" value="-2">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <label class="check"><input id="wwPauseMusic" type="checkbox"><span>Пауза при музыке</span></label>
+              <label class="check"><input id="wwNoiseRed" type="checkbox"><span>Шумодав KWS</span></label>
+            </div>
+          </div>
+        </div>
+        <div class="actions-row">
+          <button id="saveVadBtn" class="primary" type="button">Применить</button>
+        </div>
+        <div id="vadMsg" class="hint" style="margin-top:8px"></div>
+      </div>
+
+      <div id="tab-audio" class="tab-pane">
+        <div class="stack">
+          <label class="field">Тема оформления
+            <select id="uiTheme">
+              <option value="jarvis">YaJarvis (Янтарь)</option>
+              <option value="bridge">Bridge (Синяя)</option>
+              <option value="emerald">Графит (Изумруд)</option>
+            </select>
+          </label>
+          <label class="field">Скин колонки
+            <select id="uiSkin">
+              <option value="classic">Классическая колонка</option>
+              <option value="brain_jar">Колба с мозгом</option>
+            </select>
+          </label>
+          <label class="field">Микрофон (ввод)<select id="inDevice"></select></label>
+          <label class="field">Динамики / наушники (вывод)<select id="outDevice"></select></label>
+        </div>
+        <div class="grid-2" style="margin-top:12px">
+          <div class="range-field">
+            <div class="range-head"><span>Усиление микрофона (тише / громче)</span><b id="micGainVal">1.00× (0.0 дБ)</b></div>
+            <input id="micGain" type="range" min="0.1" max="4.0" step="0.05" value="1.0">
+          </div>
+          <div class="range-field">
+            <div class="range-head"><span>Приглушение музыки при голосе</span><b id="duckVal">22%</b></div>
+            <input id="duckLevel" type="range" min="0" max="100" step="2" value="22">
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:12px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <label class="check"><input id="localChime" type="checkbox"><span>Звук отклика</span></label>
+            <label class="check"><input id="widgetShow" type="checkbox"><span>Виджет</span></label>
+            <label class="check"><input id="widgetTop" type="checkbox"><span>Поверх окон</span></label>
+            <label class="check"><input id="autostartChk" type="checkbox"><span>Автозапуск с Windows</span></label>
+          </div>
+          <div class="range-field">
+            <div class="range-head"><span>Непрозрачность виджета</span><b id="widgetOpacityVal">96%</b></div>
+            <input id="widgetOpacity" type="range" min="45" max="100" step="1" value="96">
+          </div>
+        </div>
+        <div class="actions-row">
+          <button id="saveAudioBtn" class="primary" type="button">Сохранить</button>
+          <button id="refreshDevicesBtn" type="button">Обновить устройства</button>
+        </div>
+        <div id="audioMsg" class="hint" style="margin-top:8px"></div>
+
+        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+            <b style="font-size:13.5px">Трансляция звука ПК → колонка (HTTP MP3)</b>
+            <span id="pcStreamPill" class="pill"><span class="dot"></span><span id="pcStreamState">Выключено</span></span>
+          </div>
+          <div class="stack">
+            <label class="field">Источник захвата (dshow / VB-Cable / Elgato Mix)<select id="pcStreamDev"></select></label>
+            <div class="grid-2" style="align-items:end">
+              <label class="field">Битрейт MP3
+                <select id="pcStreamBitrate">
+                  <option value="128k">128 kbps (быстрее)</option>
+                  <option value="192k" selected>192 kbps (баланс)</option>
+                  <option value="256k">256 kbps</option>
+                  <option value="320k">320 kbps</option>
+                </select>
+              </label>
+              <div style="display:flex;gap:8px">
+                <button id="pcStreamStartBtn" class="primary" type="button" style="flex:1">Запустить поток</button>
+                <button id="pcStreamStopBtn" class="danger" type="button" style="display:none;flex:1">Остановить</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="pcStreamUrl" type="text" readonly value="http://—:8776/pc.mp3">
+              <button id="pcStreamCopyBtn" type="button">Копировать</button>
+            </div>
+          </div>
+          <div id="pcStreamMsg" class="hint" style="margin-top:6px">Добавьте этот URL как станцию в <b>Плагины → Радио</b> на колонке (или откройте в VLC для проверки).</div>
+        </div>
+      </div>
+
+      <div id="tab-hotkeys" class="tab-pane">
+        <div class="grid-3">
+          <label class="field">Активировать Джарвиса<input id="hkTrigger" type="text"></label>
+          <label class="field">Вкл/выкл WakeWord<input id="hkWake" type="text"></label>
+          <label class="field">Открыть панель<input id="hkPanel" type="text"></label>
+          <label class="field">Play / Pause<input id="hkPlay" type="text"></label>
+          <label class="field">Следующий трек<input id="hkNext" type="text"></label>
+          <label class="field">Предыдущий трек<input id="hkPrev" type="text"></label>
+        </div>
+        <div class="actions-row">
+          <button id="saveHotkeysBtn" class="primary" type="button">Применить</button>
+        </div>
+        <div id="hkMsg" class="hint" style="margin-top:8px">Формат: <code>Ctrl+Alt+Space</code>, <code>Ctrl+Alt+Right</code>, <code>F1..F12</code>.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Output Picker + Stereo Pair Modal -->
+  <div id="outputModal" class="modal-bg">
+    <div class="modal narrow">
+      <div class="modal-head">
+        <h3>Вывод звука и стереопара</h3>
+        <button id="outputDoneBtn" type="button">Готово</button>
+      </div>
+      <div id="outputPresets" class="op-presets">
+        <button id="presetAllBtn" type="button">Все колонки</button>
+        <button id="presetStereoBtn" type="button">Стереопара</button>
+      </div>
+      <div id="outputList" class="op-list"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      let loadedConfig = false;
+      let isConnected = false;
+      let lastOutputsHash = "";
+      let outputsState = { active: "station", active_label: "Колонка", outputs: [] };
+      let outputStereoView = false;
+      let outputSelectedPartnerId = "";
+      let lastLogHash = "";
+
+      // Modal helpers
+      const openModal = (el) => el.classList.add("open");
+      const closeModal = (el) => el.classList.remove("open");
+
+      $("settingsBtn").addEventListener("click", () => openModal($("settingsModal")));
+      $("closeSettingsBtn").addEventListener("click", () => closeModal($("settingsModal")));
+      $("settingsModal").addEventListener("click", (e) => {
+        if (e.target === $("settingsModal")) closeModal($("settingsModal"));
+      });
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          $("tab-" + btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      async function api(path, method = "GET", body = null) {
+        const opts = { method, headers: {} };
+        if (body !== null) {
+          opts.headers["Content-Type"] = "application/json";
+          opts.body = JSON.stringify(body);
+        }
+        const r = await fetch(path, opts);
+        return await r.json();
+      }
+
+      async function loadDevices(selectedIn, selectedOut) {
+        const data = await api("/api/devices");
+        const fill = (sel, items, chosen) => {
+          sel.innerHTML = "";
+          const def = document.createElement("option");
+          def.value = "";
+          def.textContent = "По умолчанию (системное)";
+          sel.appendChild(def);
+          for (const d of items || []) {
+            const opt = document.createElement("option");
+            opt.value = String(d.id);
+            opt.textContent = `[${d.id}] ${d.name} (${d.hostapi})${d.default ? " ★" : ""}`;
+            if (chosen !== null && chosen !== undefined && String(d.id) === String(chosen)) opt.selected = true;
+            sel.appendChild(opt);
+          }
+        };
+        fill($("inDevice"), data.inputs, selectedIn);
+        fill($("outDevice"), data.outputs, selectedOut);
+      }
+
+      function populateConfigForms(cfg) {
+        const c = cfg.connection || {};
+        $("cfgHost").value = c.host || "";
+        $("cfgPort").value = c.port || 8095;
+        $("cfgWsPath").value = c.ws_path || "/ws";
+        $("cfgPanelPort").value = c.panel_port || 8080;
+        $("panelPwHint").textContent = c.has_panel_password ? "(сохранён)" : "(не задан)";
+        $("plHost").value = c.host || "";
+        $("plPort").value = c.panel_port || 8080;
+        $("tokenHint").textContent = c.has_token ? `(сохранён …${c.token_hint})` : "(не задан)";
+        document.querySelectorAll(".route-btn").forEach((b) => b.classList.toggle("active", b.dataset.route === (c.reply_target || "self")));
+
+        const v = cfg.vad || {};
+        $("vadEnabled").checked = Boolean(v.enabled);
+        $("vadEngine").value = v.engine || "silero";
+        $("vadThreshold").value = v.threshold ?? 0.5;
+        $("vadThrVal").textContent = Number(v.threshold ?? 0.5).toFixed(2);
+        $("vadHangover").value = v.hangover_ms ?? 1400;
+        $("vadPreroll").value = v.pre_roll_ms ?? 960;
+
+        const w = cfg.wakeword || {};
+        $("wwEnabled").checked = Boolean(w.enabled);
+        $("wwEngine").value = w.engine || "oww";
+        $("wwSens").value = w.sensitivity ?? 5;
+        $("wwSensVal").textContent = `${w.sensitivity ?? 5} / 10`;
+        $("wwMusicOff").value = w.music_sensitivity_offset ?? -2;
+        $("wwMusicOffVal").textContent = String(w.music_sensitivity_offset ?? -2);
+        $("wwPauseMusic").checked = Boolean(w.pause_during_music);
+        $("wwNoiseRed").checked = Boolean(w.noise_reduction);
+
+        const a = cfg.audio || {};
+        $("volSlider").value = a.volume ?? 85;
+        const fmtMicGain = (g) => {
+          const val = Math.max(0.1, Number(g) || 1.0);
+          const db = 20 * Math.log10(val);
+          const sign = db > 0.05 ? "+" : "";
+          return `${val.toFixed(2)}× (${sign}${db.toFixed(1)} дБ)`;
+        };
+        $("micGain").value = a.mic_gain ?? 1.0;
+        $("micGainVal").textContent = fmtMicGain(a.mic_gain ?? 1.0);
+        $("duckLevel").value = Math.round((a.duck_level ?? 0.22) * 100);
+        $("duckVal").textContent = `${Math.round((a.duck_level ?? 0.22) * 100)}%`;
+        $("localChime").checked = Boolean(a.local_chime);
+
+        const u = cfg.ui || {};
+        $("cfgLocalHost").value = u.panel_host || "127.0.0.1";
+        $("cfgLocalPort").value = u.panel_port || 8775;
+        const theme = u.theme || "jarvis";
+        $("uiTheme").value = theme;
+        document.documentElement.dataset.theme = theme;
+        applySkin(u.speaker_skin || "classic");
+        $("widgetShow").checked = Boolean(u.show_widget);
+        $("widgetTop").checked = Boolean(u.widget_always_on_top);
+        $("widgetOpacity").value = Math.round((u.widget_opacity ?? 0.96) * 100);
+        $("widgetOpacityVal").textContent = `${Math.round((u.widget_opacity ?? 0.96) * 100)}%`;
+
+        const h = cfg.hotkeys || {};
+        $("hkTrigger").value = h.trigger || "";
+        $("hkWake").value = h.toggle_wakeword || "";
+        $("hkPanel").value = h.toggle_panel || "";
+        $("hkPlay").value = h.play_pause || "";
+        $("hkNext").value = h.next_track || "";
+        $("hkPrev").value = h.prev_track || "";
+        $("hkHint").textContent = h.trigger || "—";
+
+        loadDevices(a.input_device, a.output_device);
+      }
+
+      // --- Output Picker & Stereo Pair (re-renders ONLY when data changes!) ---
+      function outputIconSvg(kind) {
+        if (kind === "station" || kind === "house") {
+          return '<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="8.5" rx="8" ry="3.2" opacity=".9"/><path d="M4 8.5V15c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V8.5c-1.5 1.8-4.5 2.7-8 2.7s-6.5-.9-8-2.7z" opacity=".72"/></svg>';
+        }
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/></svg>';
+      }
+
+      function sendOutput(payload) {
+        api("/api/action/set_output", "POST", payload);
+      }
+
+      function renderGroup(container, title, items, showHeader, isFollower) {
+        if (!items.length) return;
+        if (showHeader) {
+          const h = document.createElement("div");
+          h.className = "op-group-label";
+          h.textContent = title;
+          container.appendChild(h);
+        }
+        for (const item of items) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "op-row" + (item.active ? " checked" : "");
+          btn.disabled = !item.online || isFollower;
+
+          const left = document.createElement("span");
+          left.className = "op-row-left";
+          const ic = document.createElement("span");
+          ic.className = "op-row-ic";
+          ic.innerHTML = outputIconSvg(item.kind);
+          const txt = document.createElement("span");
+          const line = document.createElement("span");
+          line.textContent = item.label || item.id;
+          if (item.channel === "L" || item.channel === "R") {
+            const b = document.createElement("span");
+            b.className = "op-ch-badge";
+            b.textContent = item.channel;
+            line.appendChild(b);
+          }
+          const sub = document.createElement("span");
+          sub.className = "op-row-sub";
+          sub.textContent = item.online ? (item.sub || "") : "не в сети";
+          txt.appendChild(line);
+          txt.appendChild(sub);
+          left.appendChild(ic);
+          left.appendChild(txt);
+
+          const chk = document.createElement("span");
+          chk.className = "op-check";
+          chk.textContent = item.active ? "✓" : "";
+          btn.appendChild(left);
+          btn.appendChild(chk);
+          btn.addEventListener("click", () => {
+            if (!item.online || isFollower) return;
+            sendOutput({ toggle: item.id });
+          });
+          container.appendChild(btn);
+        }
+      }
+
+      function renderOutputs(snap, force = false) {
+        if (!snap || typeof snap !== "object") return;
+        const hash = JSON.stringify(snap) + `|stereo:${outputStereoView}|partner:${outputSelectedPartnerId}|conn:${isConnected}`;
+        if (!force && hash === lastOutputsHash) return;
+        lastOutputsHash = hash;
+        outputsState = snap;
+
+        const activeIds = Array.isArray(snap.active_ids) ? snap.active_ids : [snap.active || "station"];
+        const activeSet = new Set(activeIds);
+        const localName = snap.local_name || "Колонка";
+        const allActive = Boolean(snap.all_active);
+        const list = Array.isArray(snap.outputs) ? snap.outputs : [];
+        const phys = list.filter((x) => x.group !== "virtual");
+        const virt = list.filter((x) => x.group === "virtual" && x.online);
+        const housePeers = phys.filter((x) => x.kind === "house");
+        const onlinePeers = housePeers.filter((x) => x.online);
+        const isFollower = Boolean(snap.is_follower);
+        const leadName = snap.lead_name || "Ведущая колонка";
+        const stereoSide = snap.stereo_side || "off";
+        const activePartnerId = snap.stereo_partner_id || "";
+        const stereoActive = stereoSide === "left" || stereoSide === "right";
+        const syncVolume = Boolean(snap.sync_volume);
+        const canStereo = Boolean(snap.has_house && (snap.can_stereo ?? (!isFollower && onlinePeers.length > 0)));
+        if (!canStereo) outputStereoView = false;
+
+        const partnerId = onlinePeers.some((p) => p.house_id === outputSelectedPartnerId)
+          ? outputSelectedPartnerId
+          : activePartnerId && onlinePeers.some((p) => p.house_id === activePartnerId)
+            ? activePartnerId
+            : (onlinePeers[0]?.house_id || "");
+        const partnerName = onlinePeers.find((p) => p.house_id === partnerId)?.label || "Вторая колонка";
+
+        $("outputPresets").classList.toggle("single", Boolean(snap.has_house && !canStereo));
+        $("presetAllBtn").classList.toggle("active", allActive && !outputStereoView);
+        $("presetAllBtn").disabled = !isConnected || (snap.online_count || 0) < 2 || isFollower;
+
+        if (snap.has_house) {
+          $("presetStereoBtn").style.display = canStereo ? "" : "none";
+          $("presetStereoBtn").textContent = stereoActive ? "Стереопара · L/R" : "Стереопара";
+          $("presetStereoBtn").classList.toggle("active", stereoActive || outputStereoView);
+        } else {
+          $("presetStereoBtn").style.display = "";
+          $("presetStereoBtn").textContent = `Только ${localName}`;
+          $("presetStereoBtn").classList.toggle("active", activeIds.length === 1 && activeSet.has("station"));
+        }
+        $("outputDoneBtn").textContent = outputStereoView ? "Назад" : "Готово";
+
+        const box = $("outputList");
+        box.innerHTML = "";
+
+        if (!isConnected) {
+          box.innerHTML = '<div class="hint">Сначала подключитесь к колонке (кнопка «Настройки» → «Подключение»).</div>';
+          return;
+        }
+        if (!list.length) {
+          box.innerHTML = '<div class="hint">Список колонок загружается…</div>';
+          return;
+        }
+
+        if (isFollower) {
+          const fol = document.createElement("div");
+          fol.className = "op-follower";
+          fol.innerHTML = `<span>Ведомая колонка в паре с «${leadName}»</span>`;
+          const leaveBtn = document.createElement("button");
+          leaveBtn.type = "button";
+          leaveBtn.className = "danger";
+          leaveBtn.textContent = "Отключиться";
+          leaveBtn.addEventListener("click", () => sendOutput({ leave_follower: true }));
+          fol.appendChild(leaveBtn);
+          box.appendChild(fol);
+        }
+
+        if (outputStereoView && canStereo) {
+          const card = document.createElement("div");
+          card.className = "op-card";
+          card.innerHTML = `<b>Стереопара (L / R)</b><div class="hint">Объединяет 2 физические колонки в левый и правый каналы. Виртуальные можно подключать дополнительно.</div>`;
+
+          if (onlinePeers.length > 1) {
+            const chips = document.createElement("div");
+            chips.className = "op-chips";
+            for (const p of onlinePeers) {
+              const ch = document.createElement("button");
+              ch.type = "button";
+              ch.className = p.house_id === partnerId ? "active" : "";
+              ch.textContent = p.label;
+              ch.addEventListener("click", () => {
+                outputSelectedPartnerId = p.house_id;
+                renderOutputs(outputsState, true);
+              });
+              chips.appendChild(ch);
+            }
+            card.appendChild(chips);
+          }
+
+          const modes = [
+            { side: "left", html: `<span class="op-ch-badge">L</span>${localName} + <span class="op-ch-badge">R</span>${partnerName}` },
+            { side: "right", html: `<span class="op-ch-badge">R</span>${localName} + <span class="op-ch-badge">L</span>${partnerName}` },
+            { side: "both", html: "Обе колонки (обычное стерео)" },
+          ];
+          for (const m of modes) {
+            const row = document.createElement("button");
+            row.type = "button";
+            const checked = stereoSide === m.side && activePartnerId === partnerId;
+            row.className = "op-row" + (checked ? " checked" : "");
+            row.innerHTML = `<span>${m.html}</span><span class="op-radio${checked ? " checked" : ""}"></span>`;
+            row.addEventListener("click", () => sendOutput({ stereo: { partner_id: partnerId, side: m.side } }));
+            card.appendChild(row);
+          }
+
+          const volRow = document.createElement("button");
+          volRow.type = "button";
+          volRow.className = "op-row" + (syncVolume ? " checked" : "");
+          volRow.innerHTML = `<span>Синхронизация громкости<span class="op-row-sub">Общая громкость в паре</span></span><span class="op-check">${syncVolume ? "✓" : ""}</span>`;
+          volRow.addEventListener("click", () => sendOutput({ sync_volume: !syncVolume }));
+          card.appendChild(volRow);
+
+          if (stereoSide !== "off") {
+            const off = document.createElement("button");
+            off.type = "button";
+            off.className = "danger";
+            off.textContent = "Разъединить стереопару";
+            off.addEventListener("click", () => sendOutput({ stereo: { partner_id: "", side: "off" } }));
+            card.appendChild(off);
+          }
+          box.appendChild(card);
+          return;
+        }
+
+        const showHeaders = phys.length > 0 && virt.length > 0;
+        const stereoPartner = stereoActive && activePartnerId
+          ? housePeers.find((p) => p.house_id === activePartnerId) || null
+          : null;
+
+        if (phys.length > 0) {
+          if (showHeaders) {
+            const hdr = document.createElement("div");
+            hdr.className = "op-group-label";
+            hdr.textContent = "Колонки в доме";
+            box.appendChild(hdr);
+          }
+          if (stereoPartner) {
+            const card = document.createElement("div");
+            card.className = "op-card";
+            card.innerHTML = `<div><span class="op-ch-badge">${stereoSide === "left" ? "L" : "R"}</span><b>${localName}</b> + <span class="op-ch-badge">${stereoSide === "left" ? "R" : "L"}</span><b>${stereoPartner.label}</b><span class="op-row-sub">стереопара · синхронно</span></div>`;
+            const acts = document.createElement("div");
+            acts.className = "op-card-actions";
+            const swap = document.createElement("button");
+            swap.type = "button";
+            swap.textContent = "Поменять L ↔ R";
+            swap.addEventListener("click", () => sendOutput({ stereo: { partner_id: stereoPartner.house_id, side: stereoSide === "left" ? "right" : "left" } }));
+            const split = document.createElement("button");
+            split.type = "button";
+            split.className = "danger";
+            split.textContent = "Разъединить";
+            split.addEventListener("click", () => sendOutput({ stereo: { partner_id: "", side: "off" } }));
+            acts.appendChild(swap);
+            acts.appendChild(split);
+            card.appendChild(acts);
+            box.appendChild(card);
+
+            const rest = phys.filter((x) => x.kind !== "station" && x.house_id !== stereoPartner.house_id);
+            renderGroup(box, "Колонки в доме", rest, false, isFollower);
+          } else {
+            renderGroup(box, "Колонки в доме", phys, false, isFollower);
+            const activeStation = phys.some((x) => x.kind === "station" && x.active);
+            const activePeers = housePeers.filter((x) => x.online && x.active);
+            if (!isFollower && snap.has_house && activeStation && activePeers.length === 1) {
+              const mergePeer = activePeers[0];
+              const mBtn = document.createElement("button");
+              mBtn.type = "button";
+              mBtn.className = "active";
+              mBtn.textContent = `Объединить в стереопару (${localName} + ${mergePeer.label})`;
+              mBtn.addEventListener("click", () => {
+                outputSelectedPartnerId = mergePeer.house_id;
+                sendOutput({ stereo: { partner_id: mergePeer.house_id, side: "left" } });
+              });
+              box.appendChild(mBtn);
+            }
+          }
+        }
+        renderGroup(box, "Виртуальные колонки", virt, showHeaders, isFollower);
+      }
+
+      // Live state updater
+      function applySnapshot(s, logs) {
+        isConnected = Boolean(s.connected);
+        if (!loadedConfig && s.config) {
+          loadedConfig = true;
+          populateConfigForms(s.config);
+        }
+        const cfg = s.config || {};
+        const c = cfg.connection || {};
+        const v = cfg.vad || {};
+        const w = cfg.wakeword || {};
+        const a = cfg.audio || {};
+
+        const cp = $("connPill");
+        cp.className = "pill" + (s.conn_status === "ok" ? " ok" : s.conn_status === "connecting" ? " warn" : s.conn_status === "error" ? " err" : "");
+        $("connText").textContent = s.conn_message || "Отключено";
+        $("connectBtn").style.display = s.connected ? "none" : "inline-flex";
+        $("disconnectBtn").style.display = s.connected ? "inline-flex" : "none";
+        $("subtitle").textContent = s.node_name
+          ? `${s.node_name} · ${c.host}:${c.port}`
+          : (c.has_token ? `${c.host}:${c.port}` : "Не настроено — откройте «Настройки» → «Подключение»");
+
+        const gp = $("gatePill");
+        const micMuted = Boolean(s.mic_muted);
+        if (micMuted) {
+          gp.className = "pill err";
+          $("gateText").textContent = "Микрофон выкл";
+        } else if (!w.enabled) {
+          gp.className = "pill warn";
+          $("gateText").textContent = "WakeWord выкл";
+        } else if (s.gate_open || s.speech_active) {
+          gp.className = "pill gate";
+          $("gateText").textContent = "Речь → WakeWord активен";
+        } else {
+          gp.className = "pill";
+          $("gateText").textContent = v.enabled ? "VAD: тишина" : "WakeWord слушает";
+        }
+
+        const unit = $("speakerUnit");
+        let stName = "idle", stLabel = "Ожидание";
+        if (s.dialog_state === "listening") { stName = "listening"; stLabel = "Слушаю"; }
+        else if (s.dialog_state === "thinking") { stName = "thinking"; stLabel = "Думаю"; }
+        else if (s.dialog_state === "speaking") { stName = "speaking"; stLabel = "Говорю"; }
+        else if (s.rx_stream_label) { stName = "speaking"; stLabel = s.rx_stream_label; }
+        else if (s.gate_open || s.speech_active) { stName = "gate"; stLabel = "Речь"; }
+        else if (s.connected) { stName = "connected"; stLabel = "Готова"; }
+        unit.dataset.state = stName;
+        $("frontState").textContent = stLabel;
+        $("brainJarUnit").dataset.state = stName;
+        $("jarStatePill").textContent = stLabel;
+        jarLive.state = stName;
+        jarLive.mic = Number(s.mic_level || 0);
+        jarLive.rx = Number(s.rx_level || 0);
+        $("jarMicBtn").classList.toggle("mic-muted", micMuted);
+        $("jarMicBtn").classList.toggle("mic-live", !micMuted && Boolean(s.mic_streaming));
+        $("jarPlayBtn").classList.toggle("active-playing", Boolean(s.music_playing));
+        $("jarPlayIcon").innerHTML = s.music_playing
+          ? '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>'
+          : '<polygon points="8,5 19,12 8,19"/>';
+        $("triggerBtn").classList.toggle("active-dialog", Boolean(s.dialog_state));
+        $("pauseBtn").classList.toggle("active-playing", Boolean(s.music_playing));
+        $("pauseIcon").innerHTML = s.music_playing
+          ? '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>'
+          : '<polygon points="8,5 19,12 8,19"/>';
+        $("micBtn").classList.toggle("muted", micMuted);
+        $("micBtn").classList.toggle("live", !micMuted && Boolean(s.mic_streaming));
+        $("micLabel").textContent = micMuted ? "Выкл" : (s.mic_streaming ? "Диалог" : "Слушает");
+        $("micBtn").title = micMuted
+          ? "Микрофон полностью выключен — нажмите, чтобы включить VAD и WakeWord"
+          : "Нажмите, чтобы полностью выключить микрофон (VAD и WakeWord)";
+
+        const lvl = Math.max(s.mic_level || 0, s.rx_level || 0);
+        document.querySelectorAll("#eqBars .eq-bar").forEach((bar, i) => {
+          const wgt = [0.45, 0.72, 0.95, 1, 0.9, 0.7, 0.45][i] || 0.6;
+          const jitter = lvl > 0.04 ? (0.75 + Math.random() * 0.45) : 1;
+          bar.style.height = `${Math.max(4, Math.min(22, Math.round(4 + lvl * 18 * wgt * jitter)))}px`;
+        });
+
+        $("wwToggleBtn").textContent = `WakeWord: ${w.enabled ? "ВКЛ" : "ВЫКЛ"}`;
+        $("wwToggleBtn").classList.toggle("active", Boolean(w.enabled));
+        $("outputLabel").textContent = (s.outputs && s.outputs.active_label) || "Колонка";
+        $("tokenHint").textContent = c.has_token ? `(сохранён …${c.token_hint})` : "(не задан)";
+        document.querySelectorAll(".route-btn").forEach((b) => b.classList.toggle("active", b.dataset.route === (c.reply_target || "self")));
+
+        $("vadVal").textContent = Number(s.vad_prob || 0).toFixed(2);
+        $("vadBar").style.width = `${Math.min(100, Math.round((s.vad_prob || 0) * 100))}%`;
+        $("vadThr").style.left = `${Math.round((v.threshold ?? 0.5) * 100)}%`;
+        $("vadEngineLbl").textContent = s.vad_engine || v.engine || "silero";
+        $("vadStateLbl").textContent = !v.enabled ? "Отключён" : (s.gate_open ? "Шлюз открыт" : "Тишина");
+
+        const wThr = Number(s.wake_threshold ?? 0.5);
+        $("wakeVal").textContent = `${Number(s.wake_prob || 0).toFixed(2)} / ${wThr.toFixed(2)}`;
+        $("wakeBar").style.width = `${Math.min(100, Math.round((s.wake_prob || 0) * 100))}%`;
+        $("wakeThr").style.left = `${Math.max(0, Math.min(100, Math.round(wThr * 100)))}%`;
+        $("wakeEngineLbl").textContent = s.wake_engine || w.engine || "oww";
+        $("lastWakeLbl").textContent = s.last_wake_event ? `Сработка: ${s.last_wake_event}` : "—";
+
+        $("micBar").style.width = `${Math.min(100, Math.round((s.mic_level || 0) * 100))}%`;
+        $("micStateLbl").textContent = micMuted ? "Выключен" : (s.mic_streaming ? "Передача" : "Мониторинг");
+        $("micGainBadge").textContent = `16 кГц · ${Number(a.mic_gain ?? 1.0).toFixed(2)}×`;
+        $("txCount").textContent = `${s.sent_frames || 0} пак.`;
+
+        $("rxBar").style.width = `${Math.min(100, Math.round((s.rx_level || 0) * 100))}%`;
+        $("rxStateLbl").textContent = s.rx_stream_label || (s.music_receiving ? "Музыка" : "Нет потока");
+        $("rxFormatLbl").textContent = s.rx_format || "—";
+        $("syncLbl").textContent = s.clock_synced ? `RTT ${s.clock_rtt_ms} мс` : "Синхр.: —";
+
+        if (document.activeElement !== $("volSlider")) $("volSlider").value = a.volume ?? 85;
+        $("volText").textContent = a.muted ? "Выкл" : `${a.volume ?? 85}%`;
+        $("muteBtn").textContent = a.muted ? "ПК: выкл" : "Звук ПК";
+
+        if ($("outputModal").classList.contains("open")) {
+          renderOutputs(s.outputs, false);
+        }
+
+        if (Array.isArray(logs)) {
+          const hash = logs.length ? `${logs[0].ts}|${logs[0].message}|${logs.length}` : "";
+          if (hash !== lastLogHash) {
+            lastLogHash = hash;
+            $("logBox").innerHTML = logs.map((l) =>
+              `<div class="log-line ${l.level || ""}">[${l.ts}] ${String(l.message).replace(/</g, "&lt;")}</div>`
+            ).join("");
+          }
+        }
+      }
+
+      // WebSocket live feed
+      function connectUiWs() {
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const ws = new WebSocket(`${proto}//${location.host}/ws/ui`);
+        ws.onmessage = (ev) => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg.snapshot) applySnapshot(msg.snapshot, msg.logs);
+          } catch {}
+        };
+        ws.onclose = () => setTimeout(connectUiWs, 1200);
+      }
+      connectUiWs();
+
+      // Main buttons
+      $("connectBtn").addEventListener("click", () => api("/api/action/connect", "POST"));
+      $("disconnectBtn").addEventListener("click", () => api("/api/action/disconnect", "POST"));
+      $("toggleWidgetBtn").addEventListener("click", () => api("/api/action/toggle_widget", "POST"));
+      $("triggerBtn").addEventListener("click", () => api("/api/action/trigger", "POST"));
+      $("micBtn").addEventListener("click", () => api("/api/action/toggle_mic_mute", "POST"));
+      $("wwToggleBtn").addEventListener("click", () => api("/api/action/toggle_wakeword", "POST"));
+      $("pauseBtn").addEventListener("click", () => api("/api/action/media", "POST", { action: "play_pause" }));
+      $("playPauseBtn").addEventListener("click", () => api("/api/action/media", "POST", { action: "play_pause" }));
+      $("prevBtn").addEventListener("click", () => api("/api/action/media", "POST", { action: "prev" }));
+      $("nextBtn").addEventListener("click", () => api("/api/action/media", "POST", { action: "next" }));
+      // Physical speaker volume (deck - / + buttons + OLED + badge + player slider)
+      let spkVolPct = null;
+      let oledTimer = null;
+      function flashOled(text) {
+        ["speakerOled", "jarOled"].forEach((id) => {
+          const el = $(id);
+          if (!el) return;
+          el.textContent = text;
+          el.classList.add("show");
+        });
+        clearTimeout(oledTimer);
+        oledTimer = setTimeout(() => {
+          ["speakerOled", "jarOled"].forEach((id) => $(id)?.classList.remove("show"));
+        }, 1200);
+      }
+      function applySpeakerVol(pct) {
+        if (pct === null || pct === undefined || Number.isNaN(Number(pct))) {
+          $("spkVolBadge").textContent = "Колонка: —%";
+          return;
+        }
+        spkVolPct = Math.max(0, Math.min(100, Math.round(Number(pct))));
+        $("spkVolBadge").textContent = `Колонка: ${spkVolPct}%`;
+        $("npSpkVolVal").textContent = `${spkVolPct}%`;
+        if (document.activeElement !== $("npSpkVol")) {
+          $("npSpkVol").value = String(spkVolPct);
+        }
+      }
+      async function pollSpeakerVol() {
+        try {
+          const res = await api("/api/player/volume");
+          if (res.ok && res.percent !== null && res.percent !== undefined) {
+            applySpeakerVol(res.percent);
+          } else {
+            applySpeakerVol(null);
+          }
+        } catch {}
+      }
+      async function stepSpeakerVol(delta) {
+        const base = spkVolPct === null ? 50 : Math.round(spkVolPct / 10) * 10;
+        const target = Math.max(0, Math.min(100, base + delta));
+        applySpeakerVol(target);
+        flashOled(`${target}%`);
+        const res = await api("/api/player/volume", "POST", { percent: target });
+        if (res.ok && res.data) {
+          const pct = res.data.percent ?? (res.data.volume >= 0 ? res.data.volume * 10 : target);
+          applySpeakerVol(pct);
+          flashOled(`${Math.round(pct)}%`);
+        } else {
+          flashOled("Нет API");
+        }
+      }
+      pollSpeakerVol();
+      setInterval(pollSpeakerVol, 4000);
+
+      $("volDownBtn").addEventListener("click", () => stepSpeakerVol(-10));
+      $("volUpBtn").addEventListener("click", () => stepSpeakerVol(10));
+      $("jarVolDown").addEventListener("click", () => stepSpeakerVol(-10));
+      $("jarVolUp").addEventListener("click", () => stepSpeakerVol(10));
+      $("jarMicBtn").addEventListener("click", () => api("/api/action/toggle_mic_mute", "POST", {}));
+      $("jarPlayBtn").addEventListener("click", () => api("/api/action/media", "POST", { action: "play_pause" }));
+      $("brainJarStage").addEventListener("click", () => api("/api/action/trigger", "POST", {}));
+
+      // Skin switcher + procedural 60fps Brain Jar canvas with bubbles & speech-synced light waves
+      const jarLive = { state: "idle", mic: 0, rx: 0, smooth: 0 };
+      let currentSkin = "classic";
+      function applySkin(skin) {
+        currentSkin = skin === "brain_jar" ? "brain_jar" : "classic";
+        $("speakerCol").dataset.skin = currentSkin;
+        $("skinClassicBtn").classList.toggle("active", currentSkin === "classic");
+        $("skinJarBtn").classList.toggle("active", currentSkin === "brain_jar");
+        if ($("uiSkin")) $("uiSkin").value = currentSkin;
+      }
+      function setAndSaveSkin(skin) {
+        applySkin(skin);
+        api("/api/config", "POST", { ui: { speaker_skin: currentSkin } });
+      }
+      $("skinClassicBtn").addEventListener("click", () => setAndSaveSkin("classic"));
+      $("skinJarBtn").addEventListener("click", () => setAndSaveSkin("brain_jar"));
+      $("uiSkin").addEventListener("change", (e) => setAndSaveSkin(e.target.value));
+
+      (function initBrainJar() {
+        const cv = $("brainCanvas");
+        if (!cv) return;
+        const ctx = cv.getContext("2d");
+        const W = cv.width, H = cv.height;
+        const bubbles = Array.from({ length: 34 }, (_, i) => ({
+          x: (i % 2 === 0 ? 114 : 382) + (Math.random() - 0.5) * 44,
+          y: 110 + Math.random() * 340,
+          r: 1.8 + Math.random() * 4.2,
+          spd: 0.45 + Math.random() * 0.9,
+          wob: Math.random() * Math.PI * 2,
+        }));
+
+        function hexToRgb(h) {
+          h = (h || "").trim();
+          const m = h.match(/^#([0-9a-f]{6})$/i);
+          if (!m) return [52, 211, 153];
+          const n = parseInt(m[1], 16);
+          return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+        }
+        function getAccentRgb() {
+          const t = document.documentElement.dataset.theme;
+          if (jarLive.state === "listening") return [56, 189, 248];
+          if (jarLive.state === "thinking") return [168, 85, 247];
+          const css = getComputedStyle(document.documentElement).getPropertyValue("--accent");
+          return hexToRgb(css || (t === "jarvis" ? "#f47a2e" : t === "bridge" ? "#38bdf8" : "#34d399"));
+        }
+        function rgba(rgb, a) { return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a})`; }
+
+        function drawBrain(cx, cy, sc, rgb, energy, t) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(sc, sc);
+          // Hanging nerve tendrils & spinal stem
+          ctx.lineCap = "round";
+          const strands = [[-22, 46, -42, 118], [-12, 48, -22, 132], [0, 50, 2, 126], [12, 48, 22, 130], [22, 44, 44, 114]];
+          strands.forEach(([x0, y0, x1, y1], i) => {
+            const sway = Math.sin(t * 1.4 + i * 1.2) * (6 + energy * 8);
+            ctx.strokeStyle = rgba(rgb, 0.35 + energy * 0.45);
+            ctx.lineWidth = i === 2 ? 7 : 3.2;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.bezierCurveTo(x0 + sway * 0.6, y0 + 28, x1 - sway * 0.5, y1 - 24, x1 + sway, y1);
+            ctx.stroke();
+            ctx.strokeStyle = `rgba(225,248,240,${0.28 + energy * 0.35})`;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          });
+          // Glow aura synced to speech energy
+          const aura = ctx.createRadialGradient(0, -4, 18, 0, -4, 118 + energy * 48);
+          aura.addColorStop(0, rgba(rgb, 0.32 + energy * 0.5));
+          aura.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, -4, 118 + energy * 48, 0, Math.PI * 2);
+          ctx.fill();
+
+          const drawHemi = (dir) => {
+            ctx.save();
+            ctx.scale(dir, 1);
+            const g = ctx.createRadialGradient(22, -26, 8, 34, -4, 88);
+            g.addColorStop(0, "rgba(240,244,242,0.92)");
+            g.addColorStop(0.55, rgba(rgb, 0.5 + energy * 0.35));
+            g.addColorStop(1, "rgba(24,42,38,0.88)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(4, -58);
+            ctx.bezierCurveTo(46, -68, 86, -34, 84, 8);
+            ctx.bezierCurveTo(82, 42, 48, 56, 20, 44);
+            ctx.bezierCurveTo(6, 38, 4, 22, 4, 6);
+            ctx.closePath();
+            ctx.fill();
+            // Cortical folds
+            ctx.strokeStyle = "rgba(12,24,22,0.62)";
+            ctx.lineWidth = 3.2;
+            const folds = [
+              [[14, -44], [38, -46], [58, -28], [40, -16]],
+              [[16, -24], [36, -18], [62, -6], [70, 12]],
+              [[14, 0], [38, 6], [54, 22], [32, 34]],
+              [[22, 22], [44, 34], [62, 28], [68, 16]],
+              [[34, -50], [50, -34], [74, -18], [66, 2]],
+            ];
+            folds.forEach((f) => {
+              ctx.beginPath();
+              ctx.moveTo(f[0][0], f[0][1]);
+              ctx.bezierCurveTo(f[1][0], f[1][1], f[2][0], f[2][1], f[3][0], f[3][1]);
+              ctx.stroke();
+            });
+            // Luminous inner sulci pulse matching speech
+            if (energy > 0.06) {
+              ctx.strokeStyle = rgba([235, 255, 248], Math.min(0.95, energy * 0.85));
+              ctx.lineWidth = 1.4 + energy * 1.1;
+              folds.forEach((f) => {
+                ctx.beginPath();
+                ctx.moveTo(f[0][0], f[0][1]);
+                ctx.bezierCurveTo(f[1][0], f[1][1], f[2][0], f[2][1], f[3][0], f[3][1]);
+                ctx.stroke();
+              });
+            }
+            ctx.restore();
+          };
+          drawHemi(-1);
+          drawHemi(1);
+          ctx.strokeStyle = "rgba(10,18,18,0.72)";
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(0, -58); ctx.lineTo(0, 44); ctx.stroke();
+          ctx.restore();
+        }
+
+        function frame(now) {
+          requestAnimationFrame(frame);
+          if (currentSkin !== "brain_jar") return;
+          const t = now * 0.001;
+          const isSpeaking = jarLive.state === "speaking";
+          const isListening = jarLive.state === "listening";
+          const rawVoice = Math.max(jarLive.rx * 1.85, jarLive.mic * 1.6);
+          const targetLvl = isSpeaking
+            ? Math.max(0.32, rawVoice)
+            : isListening
+              ? Math.max(0.22, jarLive.mic * 1.9)
+              : rawVoice;
+          jarLive.smooth += (Math.min(1, targetLvl) - jarLive.smooth) * 0.22;
+          const e = jarLive.smooth;
+          const rgb = getAccentRgb();
+
+          ctx.clearRect(0, 0, W, H);
+          const jL = 86, jR = 410, jT = 66, jB = 456, jCX = W / 2, jW = jR - jL;
+
+          // Top metal lid
+          const lidG = ctx.createLinearGradient(jL - 12, 0, jR + 12, 0);
+          lidG.addColorStop(0, "#14191e"); lidG.addColorStop(0.25, "#3a454d");
+          lidG.addColorStop(0.5, "#556169"); lidG.addColorStop(0.75, "#2f3840"); lidG.addColorStop(1, "#12171b");
+          ctx.fillStyle = lidG;
+          ctx.beginPath(); ctx.roundRect(jL - 10, 38, jW + 20, 30, 14); ctx.fill();
+          ctx.fillStyle = rgba(rgb, 0.18 + e * 0.34);
+          ctx.beginPath(); ctx.ellipse(jCX, 68, jW / 2 - 4, 10, 0, 0, Math.PI * 2); ctx.fill();
+
+          // Liquid glass cylinder background
+          const liqG = ctx.createLinearGradient(0, jT, 0, jB);
+          liqG.addColorStop(0, "rgba(8,14,16,0.92)");
+          liqG.addColorStop(0.55, rgba(rgb, 0.08 + e * 0.12));
+          liqG.addColorStop(1, rgba(rgb, 0.28 + e * 0.32));
+          ctx.fillStyle = liqG;
+          ctx.fillRect(jL, jT, jW, jB - jT);
+
+          // Clipped interior (waves, bubbles, bottom glow disc, brain)
+          ctx.save();
+          ctx.beginPath(); ctx.rect(jL, jT, jW, jB - jT); ctx.clip();
+
+          // Glowing bottom emitter disc
+          const discG = ctx.createRadialGradient(jCX, jB - 4, 8, jCX, jB - 14, 160);
+          discG.addColorStop(0, rgba([240, 255, 250], 0.8 + e * 0.2));
+          discG.addColorStop(0.38, rgba(rgb, 0.55 + e * 0.38));
+          discG.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = discG;
+          ctx.beginPath(); ctx.ellipse(jCX, jB - 6, 150, 28, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillRect(jL, jB - 180, jW, 180);
+
+          // Floating brain (gentle bob, no scale pulsing)
+          const bob = Math.sin(t * 1.45) * 6.5;
+          drawBrain(jCX, 242 + bob, 1.0, rgb, e, t);
+
+          // Rising bubbles
+          bubbles.forEach((b) => {
+            b.y -= b.spd * (1 + e * 2.4);
+            if (b.y < jT + 26) { b.y = jB - 8; b.x = (Math.random() < 0.5 ? 114 : 382) + (Math.random() - 0.5) * 44; }
+            const bx = b.x + Math.sin(t * 2.2 + b.wob) * 3.5;
+            ctx.fillStyle = rgba([225, 255, 246], 0.36 + e * 0.38);
+            ctx.beginPath(); ctx.arc(bx, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+          });
+
+          // Liquid meniscus line
+          ctx.strokeStyle = rgba([235, 255, 248], 0.38);
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(jCX, jT + 24, jW / 2 - 2, 10, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+
+          // Glass reflections
+          ctx.strokeStyle = "rgba(255,255,255,0.22)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(jL, jT); ctx.lineTo(jL, jB); ctx.moveTo(jR, jT); ctx.lineTo(jR, jB); ctx.stroke();
+          const refG = ctx.createLinearGradient(jL + 10, 0, jL + 42, 0);
+          refG.addColorStop(0, "rgba(255,255,255,0.16)"); refG.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = refG; ctx.fillRect(jL + 10, jT, 32, jB - jT);
+
+          // Metallic pedestal base
+          const baseG = ctx.createLinearGradient(jL - 18, 0, jR + 18, 0);
+          baseG.addColorStop(0, "#12171b"); baseG.addColorStop(0.22, "#39434b");
+          baseG.addColorStop(0.5, "#515c64"); baseG.addColorStop(0.78, "#2c343b"); baseG.addColorStop(1, "#0f1317");
+          ctx.fillStyle = baseG;
+          ctx.beginPath(); ctx.roundRect(jL - 18, jB - 4, jW + 36, 98, [8, 8, 28, 28]); ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.14)";
+          ctx.lineWidth = 1.5; ctx.stroke();
+
+          // Front bezel plate (wider so side wave bars spread outward cleanly)
+          const bCY = jB + 46;
+          ctx.fillStyle = "#0e1215";
+          ctx.beginPath(); ctx.roundRect(jCX - 146, bCY - 28, 292, 56, 14); ctx.fill();
+          ctx.strokeStyle = rgba(rgb, 0.28 + e * 0.45);
+          ctx.lineWidth = 1.2; ctx.stroke();
+
+          // Horizontal side light bars spreading outward with smooth fading wave gradient
+          const barW = 28 + e * 76;
+          ctx.shadowColor = rgba(rgb, 0.9);
+          ctx.shadowBlur = 8 + e * 18;
+          // Left fading wave bar
+          const lStart = jCX - 34;
+          const lGrad = ctx.createLinearGradient(lStart, 0, lStart - barW, 0);
+          lGrad.addColorStop(0, rgba([240, 255, 250], 0.85 + e * 0.15));
+          lGrad.addColorStop(0.28, rgba(rgb, 0.75 + e * 0.25));
+          lGrad.addColorStop(0.72, rgba(rgb, 0.28 + e * 0.25));
+          lGrad.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = lGrad;
+          ctx.beginPath(); ctx.roundRect(lStart - barW, bCY - 4, barW, 8, 4); ctx.fill();
+          // Right fading wave bar
+          const rStart = jCX + 34;
+          const rGrad = ctx.createLinearGradient(rStart, 0, rStart + barW, 0);
+          rGrad.addColorStop(0, rgba([240, 255, 250], 0.85 + e * 0.15));
+          rGrad.addColorStop(0.28, rgba(rgb, 0.75 + e * 0.25));
+          rGrad.addColorStop(0.72, rgba(rgb, 0.28 + e * 0.25));
+          rGrad.addColorStop(1, rgba(rgb, 0));
+          ctx.fillStyle = rGrad;
+          ctx.beginPath(); ctx.roundRect(rStart, bCY - 4, barW, 8, 4); ctx.fill();
+          // Subtle traveling faded wave streaks outward when talking
+          if (e > 0.06) {
+            for (let k = 0; k < 2; k++) {
+              const p = ((t * (1.25 + e * 0.9)) + k * 0.5) % 1;
+              const off = 36 + p * (26 + e * 78);
+              const wAlpha = (1 - p) * Math.min(0.85, e * 0.95);
+              ctx.fillStyle = rgba([235, 255, 248], wAlpha);
+              ctx.beginPath(); ctx.roundRect(jCX - off - 12 * (1 - p * 0.4), bCY - 5, 12 * (1 - p * 0.4), 10, 5); ctx.fill();
+              ctx.beginPath(); ctx.roundRect(jCX + off, bCY - 5, 12 * (1 - p * 0.4), 10, 5); ctx.fill();
+            }
+          }
+
+          // Center white glowing pulsation halo behind LED matrix
+          const cGlow = ctx.createRadialGradient(jCX, bCY, 2, jCX, bCY, 30 + e * 10);
+          cGlow.addColorStop(0, `rgba(255,255,255,${0.22 + e * 0.36})`);
+          cGlow.addColorStop(0.55, rgba(rgb, 0.18 + e * 0.28));
+          cGlow.addColorStop(1, rgba(rgb, 0));
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = cGlow;
+          ctx.beginPath(); ctx.arc(jCX, bCY, 30 + e * 10, 0, Math.PI * 2); ctx.fill();
+
+          // Circular LED dot-matrix grille (white glowing radial pulse)
+          const rings = [{ r: 0, n: 1 }, { r: 7, n: 6 }, { r: 14, n: 12 }, { r: 21, n: 18 }];
+          ctx.shadowColor = "rgba(255,255,255,0.9)";
+          rings.forEach((rg, ri) => {
+            const pulse = Math.max(0.24, Math.sin(t * 7.5 - ri * 0.95) * 0.4 * e + (isSpeaking ? 0.58 : 0.38) + e * 0.42);
+            ctx.fillStyle = `rgba(240,252,250,${Math.min(1, pulse)})`;
+            ctx.shadowBlur = 5 + e * 14;
+            for (let k = 0; k < rg.n; k++) {
+              const a = (k / rg.n) * Math.PI * 2;
+              ctx.beginPath(); ctx.arc(jCX + Math.cos(a) * rg.r, bCY + Math.sin(a) * rg.r, 1.9 + e * 0.8, 0, Math.PI * 2); ctx.fill();
+            }
+          });
+          ctx.shadowBlur = 0;
+        }
+        requestAnimationFrame(frame);
+      })();
+      $("muteBtn").addEventListener("click", () => api("/api/action/toggle_mute", "POST"));
+      $("volSlider").addEventListener("input", (e) => {
+        const val = Number(e.target.value);
+        $("volText").textContent = `${val}%`;
+        api("/api/config", "POST", { audio: { volume: val, muted: false } });
+      });
+      document.querySelectorAll(".route-btn").forEach((b) => {
+        b.addEventListener("click", () => api("/api/config", "POST", { connection: { reply_target: b.dataset.route } }));
+      });
+
+      // Output modal
+      $("outputPickerBtn").addEventListener("click", async () => {
+        outputStereoView = false;
+        const st = await api("/api/action/get_outputs", "POST");
+        openModal($("outputModal"));
+        renderOutputs((st.snapshot && st.snapshot.outputs) || outputsState, true);
+      });
+      $("outputDoneBtn").addEventListener("click", () => {
+        if (outputStereoView) {
+          outputStereoView = false;
+          renderOutputs(outputsState, true);
+        } else {
+          closeModal($("outputModal"));
+        }
+      });
+      $("outputModal").addEventListener("click", (e) => {
+        if (e.target === $("outputModal")) {
+          outputStereoView = false;
+          closeModal($("outputModal"));
+        }
+      });
+      $("presetAllBtn").addEventListener("click", () => {
+        outputStereoView = false;
+        sendOutput({ target: "all" });
+      });
+      $("presetStereoBtn").addEventListener("click", () => {
+        if (outputsState && outputsState.has_house) {
+          outputStereoView = !outputStereoView;
+          renderOutputs(outputsState, true);
+        } else {
+          sendOutput({ target: "station" });
+        }
+      });
+
+      // Sliders live display
+      $("vadThreshold").addEventListener("input", (e) => $("vadThrVal").textContent = Number(e.target.value).toFixed(2));
+      $("wwSens").addEventListener("input", (e) => $("wwSensVal").textContent = `${e.target.value} / 10`);
+      $("wwMusicOff").addEventListener("input", (e) => $("wwMusicOffVal").textContent = String(e.target.value));
+      $("micGain").addEventListener("input", (e) => {
+        const g = Number(e.target.value);
+        const db = 20 * Math.log10(Math.max(0.1, g));
+        const sign = db > 0.05 ? "+" : "";
+        $("micGainVal").textContent = `${g.toFixed(2)}× (${sign}${db.toFixed(1)} дБ)`;
+        api("/api/config", "POST", { audio: { mic_gain: g } });
+      });
+      $("duckLevel").addEventListener("input", (e) => $("duckVal").textContent = `${e.target.value}%`);
+      $("widgetOpacity").addEventListener("input", (e) => $("widgetOpacityVal").textContent = `${e.target.value}%`);
+
+      const showMsg = (id, text, kind = "ok") => {
+        const el = $(id);
+        el.textContent = text;
+        el.className = "hint " + kind;
+      };
+
+      // Settings save handlers
+      $("saveConnBtn").addEventListener("click", async () => {
+        const conn = {
+          host: $("cfgHost").value.trim(),
+          port: Number($("cfgPort").value) || 8095,
+          ws_path: $("cfgWsPath").value.trim() || "/ws",
+          panel_port: Number($("cfgPanelPort").value) || 8080,
+        };
+        if ($("cfgToken").value.trim()) conn.token = $("cfgToken").value.trim();
+        if ($("cfgPanelPw").value) conn.panel_password = $("cfgPanelPw").value;
+        await api("/api/config", "POST", { connection: conn });
+        $("cfgToken").value = "";
+        $("cfgPanelPw").value = "";
+        showMsg("connMsg", "Сохранено. Подключаюсь к аудиомосту…");
+        if (activeView === "player" || activeView === "all") pollPlayer();
+      });
+
+      $("importLegacyBtn").addEventListener("click", async () => {
+        const res = await api("/api/import-legacy", "POST");
+        if (res.ok) {
+          populateConfigForms(res.snapshot.config);
+          showMsg("connMsg", "Профиль успешно импортирован и подключён.");
+        } else {
+          showMsg("connMsg", res.error || "Не удалось импортировать", "err");
+        }
+      });
+
+      $("healthBtn").addEventListener("click", async () => {
+        showMsg("connMsg", "Проверяю доступность…", "");
+        const res = await api("/api/health", "POST", { host: $("cfgHost").value.trim(), port: Number($("cfgPort").value) || 8095 });
+        if (res.ok && res.health) {
+          showMsg("connMsg", `Мост доступен: порт ${res.health.port}, связь с ядром=${res.health.bridge_connected ? "да" : "нет"}, узлов=${res.health.connected_nodes}`);
+        } else {
+          showMsg("connMsg", res.error || "Мост недоступен", "err");
+        }
+      });
+
+      $("saveVadBtn").addEventListener("click", async () => {
+        await api("/api/config", "POST", {
+          vad: {
+            enabled: $("vadEnabled").checked,
+            engine: $("vadEngine").value,
+            threshold: Number($("vadThreshold").value),
+            hangover_ms: Number($("vadHangover").value) || 1400,
+            pre_roll_ms: Number($("vadPreroll").value) || 960,
+          },
+          wakeword: {
+            enabled: $("wwEnabled").checked,
+            engine: $("wwEngine").value,
+            sensitivity: Number($("wwSens").value),
+            music_sensitivity_offset: Number($("wwMusicOff").value),
+            pause_during_music: $("wwPauseMusic").checked,
+            noise_reduction: $("wwNoiseRed").checked,
+          },
+        });
+        showMsg("vadMsg", "Настройки VAD и WakeWord применены.");
+      });
+
+      $("uiTheme").addEventListener("change", (e) => {
+        const theme = e.target.value;
+        document.documentElement.dataset.theme = theme;
+        api("/api/config", "POST", { ui: { theme } });
+      });
+      $("saveAudioBtn").addEventListener("click", async () => {
+        await api("/api/config", "POST", {
+          audio: {
+            input_device: $("inDevice").value === "" ? null : Number($("inDevice").value),
+            output_device: $("outDevice").value === "" ? null : Number($("outDevice").value),
+            mic_gain: Number($("micGain").value),
+            duck_level: Number($("duckLevel").value) / 100,
+            local_chime: $("localChime").checked,
+          },
+          ui: {
+            theme: $("uiTheme").value,
+            speaker_skin: $("uiSkin").value,
+            show_widget: $("widgetShow").checked,
+            widget_always_on_top: $("widgetTop").checked,
+            widget_opacity: Number($("widgetOpacity").value) / 100,
+          },
+        });
+        showMsg("audioMsg", "Сохранено.");
+      });
+
+      $("refreshDevicesBtn").addEventListener("click", async () => {
+        const st = await api("/api/state");
+        const a = (st.config && st.config.audio) || {};
+        await loadDevices(a.input_device, a.output_device);
+        showMsg("audioMsg", "Список устройств обновлён.");
+      });
+
+      $("saveHotkeysBtn").addEventListener("click", async () => {
+        await api("/api/config", "POST", {
+          hotkeys: {
+            trigger: $("hkTrigger").value.trim(),
+            toggle_wakeword: $("hkWake").value.trim(),
+            toggle_panel: $("hkPanel").value.trim(),
+            play_pause: $("hkPlay").value.trim(),
+            next_track: $("hkNext").value.trim(),
+            prev_track: $("hkPrev").value.trim(),
+          },
+        });
+        $("hkHint").textContent = $("hkTrigger").value.trim() || "—";
+        showMsg("hkMsg", "Горячие клавиши обновлены.");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeModal($("settingsModal"));
+          outputStereoView = false;
+          closeModal($("outputModal"));
+        }
+      });
+
+      // ================================================================== YaJarvis HTTP Player
+      let activeView = "speaker";
+      let playerState = null;
+      let playerAtMs = 0;
+      let playerSeeking = false;
+      let playerPollTimer = null;
+      let playerTickTimer = null;
+
+      const fmtClock = (s) => {
+        const sec = Math.max(0, Math.floor(s || 0));
+        return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+      };
+      const normItem = (raw, source) => {
+        const it = raw && typeof raw === "object" ? raw : {};
+        const art = [it.Art, it.Thumb, it.art, it.thumb, it.cover].find((v) => typeof v === "string" && v.trim()) || "";
+        return {
+          id: String(it.ID ?? it.id ?? ""),
+          title: it.Title || it.title || "Без названия",
+          author: it.Author || it.author || it.artist || "",
+          art,
+          dur: Number(it.Duration ?? it.duration ?? 0) || 0,
+          source: it.source || source || "",
+          kind: it.kind || "track",
+          url: it.Url || it.url || "",
+        };
+      };
+      const artFor = (track, source) => {
+        if (track && track.art) return track.art;
+        if (track && track.id && (!source || source === "youtube")) {
+          return `https://i.ytimg.com/vi/${encodeURIComponent(track.id)}/hqdefault.jpg`;
+        }
+        return "";
+      };
+
+      function switchMainView(view) {
+        activeView = view;
+        $("navSpeakerBtn").classList.toggle("active", view === "speaker");
+        $("navPlayerBtn").classList.toggle("active", view === "player");
+        $("navAllBtn").classList.toggle("active", view === "all");
+        $("viewSpeaker").classList.toggle("active", view === "speaker" || view === "all");
+        $("viewPlayer").classList.toggle("active", view === "player" || view === "all");
+        if (view === "player" || view === "all") {
+          pollPlayer();
+          clearInterval(playerPollTimer);
+          playerPollTimer = setInterval(pollPlayer, 1500);
+          clearInterval(playerTickTimer);
+          playerTickTimer = setInterval(updateSeekClock, 250);
+        } else {
+          clearInterval(playerPollTimer);
+          clearInterval(playerTickTimer);
+        }
+      }
+      $("navSpeakerBtn").addEventListener("click", () => switchMainView("speaker"));
+      $("navPlayerBtn").addEventListener("click", () => switchMainView("player"));
+      $("navAllBtn").addEventListener("click", () => switchMainView("all"));
+
+      document.querySelectorAll(".subtab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".subtab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".player-subpane").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          $("ptab-" + btn.dataset.ptab).classList.add("active");
+          if (btn.dataset.ptab === "library") loadPlayerLibrary();
+        });
+      });
+
+      function populateSourceSelects(sources, curSource) {
+        const list = Array.isArray(sources) && sources.length ? sources : [{ id: "youtube", name: "YouTube" }];
+        for (const id of ["plSearchSource", "plLibSource"]) {
+          const sel = $(id);
+          const prev = sel.value;
+          const sig = list.map((x) => `${x.id}:${x.name}`).join("|");
+          if (sel.dataset.sig === sig) continue;
+          sel.dataset.sig = sig;
+          sel.innerHTML = "";
+          for (const s of list) {
+            const opt = document.createElement("option");
+            opt.value = s.id;
+            opt.textContent = s.name || s.id;
+            sel.appendChild(opt);
+          }
+          sel.value = list.some((x) => x.id === prev) ? prev : (curSource && list.some((x) => x.id === curSource) ? curSource : list[0].id);
+        }
+      }
+
+      function renderTrackList(container, items, source, emptyText) {
+        const list = (items || []).map((x) => normItem(x, source)).filter((x) => x.id);
+        const sig = list.map((t) => `${t.source}:${t.id}:${t.art}`).join("|") + `|empty:${emptyText}`;
+        if (container.dataset.sig === sig) return;
+        container.dataset.sig = sig;
+        container.innerHTML = "";
+        if (!list.length) {
+          container.innerHTML = `<div class="hint">${emptyText}</div>`;
+          return;
+        }
+        const makeFallback = (t) => {
+          const fb = document.createElement("span");
+          fb.className = "track-thumb-fallback";
+          fb.textContent = t.source === "radio" ? "📻" : t.source === "audiobookshelf" ? "🎧" : "🎵";
+          return fb;
+        };
+        for (const t of list) {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "track-row";
+          const srcUrl = artFor(t, t.source) || (t.url && /\/pc\.mp3/i.test(t.url) ? "/icon.png" : "");
+          if (srcUrl) {
+            const img = document.createElement("img");
+            img.className = "track-thumb";
+            img.src = srcUrl;
+            img.alt = "";
+            img.onerror = () => img.replaceWith(makeFallback(t));
+            row.appendChild(img);
+          } else {
+            row.appendChild(makeFallback(t));
+          }
+          const meta = document.createElement("span");
+          meta.className = "track-meta";
+          const nm = document.createElement("span");
+          nm.className = "track-name";
+          nm.textContent = t.title;
+          const sb = document.createElement("span");
+          sb.className = "track-sub";
+          sb.textContent = t.author || t.source || "";
+          meta.appendChild(nm);
+          meta.appendChild(sb);
+          row.appendChild(meta);
+          if (t.dur > 0) {
+            const dr = document.createElement("span");
+            dr.className = "track-dur";
+            dr.textContent = fmtClock(t.dur);
+            row.appendChild(dr);
+          }
+          row.addEventListener("click", async () => {
+            await api("/api/player/action", "POST", {
+              action: "id",
+              source: t.source || source || "youtube",
+              query: t.id,
+              title: t.title,
+              author: t.author,
+            });
+            setTimeout(pollPlayer, 350);
+          });
+          container.appendChild(row);
+        }
+      }
+
+      function updateSeekClock() {
+        if (!playerState || playerSeeking) return;
+        const playing = Boolean(playerState.playing && !playerState.paused && !playerState.loading);
+        const dur = Number(playerState.dur || 0);
+        const pos = playing ? Math.min(dur || 99999, Number(playerState.pos || 0) + (Date.now() - playerAtMs) / 1000) : Number(playerState.pos || 0);
+        $("npPos").textContent = fmtClock(pos);
+        $("npDur").textContent = fmtClock(dur);
+        if (dur > 0) {
+          $("npSeek").disabled = false;
+          $("npSeek").max = String(Math.floor(dur));
+          $("npSeek").value = String(Math.min(Math.floor(dur), Math.floor(pos)));
+        } else {
+          $("npSeek").disabled = true;
+          $("npSeek").value = "0";
+        }
+      }
+
+      function applyPlayerState(st) {
+        playerState = st;
+        playerAtMs = Date.now();
+        const tr = normItem(st.track, st.source);
+        const hasTrack = Boolean(tr.id || st.playing || st.paused);
+        $("npSource").textContent = st.source_name || st.source || "Плеер";
+        $("npTitle").textContent = hasTrack ? tr.title : "Ничего не играет";
+        $("npAuthor").textContent = hasTrack ? (tr.author || "—") : "Нажмите Play или найдите трек во вкладке «Поиск»";
+
+        const art = artFor(tr, st.source) || st.cover || (tr.url && /\/pc\.mp3/i.test(tr.url) ? "/icon.png" : "");
+        if (art) {
+          if ($("npArt").dataset.src !== art) {
+            $("npArt").dataset.src = art;
+            $("npArt").src = art;
+            $("npBackdrop").style.backgroundImage = `url("${art}")`;
+            $("npBackdrop").style.opacity = ".24";
+          }
+          $("npArt").style.display = "block";
+          $("npArtFallback").style.display = "none";
+        } else {
+          $("npArt").style.display = "none";
+          $("npArtFallback").style.display = "block";
+          $("npBackdrop").style.opacity = "0";
+        }
+
+        const isPlaying = Boolean(st.playing && !st.paused);
+        $("npPlayIcon").innerHTML = isPlaying
+          ? '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>'
+          : '<polygon points="8,5 19,12 8,19"/>';
+        $("npLikeBtn").classList.toggle("liked", Boolean(st.liked));
+        $("npRepeatBtn").classList.toggle("on", Boolean(st.repeat || (st.repeat_mode && st.repeat_mode !== "off")));
+        $("npRepeatIcon").innerHTML = st.repeat_mode === "one"
+          ? '<polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/><path d="M11 10h1v4" stroke-width="2"/>'
+          : '<polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>';
+        $("npRadioBtn").classList.toggle("on", Boolean(st.radio));
+
+        populateSourceSelects(st.sources, st.source);
+        renderTrackList($("plQueueList"), st.next, st.source, "Очередь пуста.");
+        renderTrackList($("plHistoryList"), st.history, st.source, "История пуста.");
+        updateSeekClock();
+      }
+
+      async function pollPlayer() {
+        const res = await api("/api/player/state");
+        if (!res.ok) {
+          if (res.auth_required) {
+            $("plLoginBox").style.display = "flex";
+            $("plBody").style.display = "none";
+            $("plLogoutBtn").style.display = "none";
+            if (res.error) $("plLoginErr").textContent = res.error;
+          }
+          return;
+        }
+        $("plLoginBox").style.display = "none";
+        $("plBody").style.display = "block";
+        $("plLogoutBtn").style.display = "inline-flex";
+        $("plLoginErr").textContent = "";
+        if (res.data) applyPlayerState(res.data);
+      }
+
+      $("plLoginBtn").addEventListener("click", async () => {
+        $("plLoginErr").textContent = "";
+        const res = await api("/api/player/login", "POST", {
+          host: $("plHost").value.trim(),
+          panel_port: Number($("plPort").value) || 8080,
+          password: $("plPassword").value,
+        });
+        if (res.ok) {
+          $("plPassword").value = "";
+          $("panelPwHint").textContent = "(сохранён)";
+          pollPlayer();
+        } else {
+          $("plLoginErr").textContent = res.error || "Ошибка входа";
+        }
+      });
+      $("plLogoutBtn").addEventListener("click", async () => {
+        await api("/api/player/logout", "POST");
+        $("panelPwHint").textContent = "(не задан)";
+        pollPlayer();
+      });
+      $("plRefreshBtn").addEventListener("click", pollPlayer);
+      $("plOutputsBtn").addEventListener("click", () => $("outputPickerBtn").click());
+
+      $("npPlayBtn").addEventListener("click", async () => {
+        if (!playerState || (!playerState.playing && !playerState.paused)) {
+          await api("/api/player/action", "POST", { action: "start" });
+        } else {
+          await api("/api/player/action", "POST", { action: playerState.paused ? "resume" : "pause" });
+        }
+        setTimeout(pollPlayer, 250);
+      });
+      $("npPrevBtn").addEventListener("click", async () => {
+        if (playerState && (!playerState.source || playerState.source === "youtube")) {
+          const curId = playerState.track && (playerState.track.ID || playerState.track.id);
+          const ytHist = (playerState.history || []).filter((t) => !t?.source || t.source === "youtube");
+          const prev = ytHist.find((t) => (t?.ID || t?.id) && (t.ID || t.id) !== curId) || ytHist[1];
+          if (prev) {
+            await api("/api/player/action", "POST", {
+              action: "id",
+              source: "youtube",
+              query: prev.ID || prev.id,
+              title: prev.Title || prev.title || "",
+              author: prev.Author || prev.author || "",
+            });
+            setTimeout(pollPlayer, 350);
+            return;
+          }
+        }
+        await api("/api/player/action", "POST", { action: "prev" });
+        setTimeout(pollPlayer, 300);
+      });
+      $("npNextBtn").addEventListener("click", async () => {
+        await api("/api/player/action", "POST", { action: "next" });
+        setTimeout(pollPlayer, 300);
+      });
+      $("npLikeBtn").addEventListener("click", async () => {
+        if (!playerState || !playerState.track) return;
+        const t = normItem(playerState.track, playerState.source);
+        await api("/api/player/like", "POST", {
+          source: playerState.source || "youtube",
+          id: t.id,
+          liked: !playerState.liked,
+          title: t.title,
+          author: t.author,
+        });
+        setTimeout(pollPlayer, 250);
+      });
+      $("npRepeatBtn").addEventListener("click", async () => {
+        if (!playerState) return;
+        const body = playerState.repeat_mode
+          ? { action: "repeat", mode: playerState.repeat_mode === "off" ? "all" : playerState.repeat_mode === "all" ? "one" : "off", source: playerState.source }
+          : { action: "repeat", on: !playerState.repeat };
+        await api("/api/player/action", "POST", body);
+        setTimeout(pollPlayer, 200);
+      });
+      $("npRadioBtn").addEventListener("click", async () => {
+        if (!playerState) return;
+        await api("/api/player/action", "POST", { action: "radio", on: !playerState.radio, source: playerState.source });
+        setTimeout(pollPlayer, 200);
+      });
+      $("npSeek").addEventListener("input", (e) => {
+        playerSeeking = true;
+        $("npPos").textContent = fmtClock(Number(e.target.value));
+      });
+      $("npSeek").addEventListener("change", async (e) => {
+        playerSeeking = false;
+        await api("/api/player/action", "POST", { action: "seek", sec: Number(e.target.value) });
+        setTimeout(pollPlayer, 300);
+      });
+      $("npSpkVol").addEventListener("input", (e) => {
+        $("npSpkVolVal").textContent = `${e.target.value}%`;
+      });
+      $("npSpkVol").addEventListener("change", async (e) => {
+        const pct = Number(e.target.value);
+        applySpeakerVol(pct);
+        const res = await api("/api/player/volume", "POST", { percent: pct });
+        if (res.ok && res.data && res.data.percent !== undefined) applySpeakerVol(res.data.percent);
+      });
+
+      // Search
+      async function runPlayerSearch() {
+        const q = $("plSearchInput").value.trim();
+        const source = $("plSearchSource").value || "";
+        if (!q) return;
+        delete $("plSearchResults").dataset.sig;
+        $("plSearchResults").innerHTML = '<div class="hint">Ищу…</div>';
+        const res = await api(`/api/player/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}`);
+        if (!res.ok) {
+          $("plSearchResults").innerHTML = `<div class="hint err">${res.error || "Ошибка поиска"}</div>`;
+          return;
+        }
+        const raw = (res.data && res.data.value) || res.data || {};
+        const items = raw.items || raw.tracks || [];
+        renderTrackList($("plSearchResults"), items, source || "youtube", "Ничего не найдено.");
+      }
+      $("plSearchBtn").addEventListener("click", runPlayerSearch);
+      $("plSearchInput").addEventListener("keydown", (e) => { if (e.key === "Enter") runPlayerSearch(); });
+
+      // Library (handles YouTube, Radio, Audiobookshelf, Yandex Music)
+      async function loadPlayerLibrary() {
+        const source = $("plLibSource").value || "";
+        $("plLibBackBtn").style.display = "none";
+        $("plLibHeading").style.display = "none";
+        $("plLibTracks").style.display = "none";
+        $("plLibGrid").style.display = "grid";
+        $("plLibGrid").innerHTML = '<div class="hint">Загружаю медиатеку…</div>';
+        const res = await api(`/api/player/library?source=${encodeURIComponent(source)}`);
+        if (!res.ok) {
+          $("plLibGrid").innerHTML = `<div class="hint err">${res.error || "Не удалось загрузить медиатеку"}</div>`;
+          return;
+        }
+        const val = (res.data && res.data.value) || res.data || {};
+        const lists = [];
+        if (Array.isArray(val.liked) && val.liked.length) {
+          lists.push({ ID: "__liked__", Title: "Понравившиеся", Count: val.liked.length, _tracks: val.liked });
+        }
+        for (const p of (val.playlists || val.items || (Array.isArray(val) ? val : []))) {
+          if (p && typeof p === "object") lists.push(p);
+        }
+        $("plLibGrid").innerHTML = "";
+        if (!lists.length) {
+          $("plLibGrid").innerHTML = '<div class="hint">Плейлисты не найдены.</div>';
+          return;
+        }
+        const iconFor = source === "radio" ? "📻" : source === "audiobookshelf" ? "🎧" : "🎵";
+        for (const pl of lists) {
+          const id = String(pl.ID ?? pl.id ?? "");
+          if (!id) continue;
+          const plTitle = pl.Title || pl.title || "Плейлист";
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "pl-card";
+          const cover = [pl.Art, pl.Thumb, pl.art, pl.thumb, pl.cover].find((v) => typeof v === "string" && v.trim()) || "";
+          if (cover) {
+            const img = document.createElement("img");
+            img.src = cover;
+            img.alt = "";
+            img.onerror = () => {
+              const fb = document.createElement("div");
+              fb.className = "pl-cover-fallback";
+              fb.textContent = iconFor;
+              img.replaceWith(fb);
+            };
+            card.appendChild(img);
+          } else {
+            const fb = document.createElement("div");
+            fb.className = "pl-cover-fallback";
+            fb.textContent = iconFor;
+            card.appendChild(fb);
+          }
+          const title = document.createElement("b");
+          title.textContent = plTitle;
+          card.appendChild(title);
+          if (pl.Count !== undefined && pl.Count !== null && pl.Count !== "") {
+            const sm = document.createElement("small");
+            sm.textContent = typeof pl.Count === "number" ? `${pl.Count} шт.` : String(pl.Count);
+            card.appendChild(sm);
+          }
+          card.addEventListener("click", async () => {
+            $("plLibGrid").style.display = "none";
+            $("plLibTracks").style.display = "flex";
+            $("plLibBackBtn").style.display = "inline-flex";
+            $("plLibHeading").style.display = "block";
+            $("plLibHeading").textContent = plTitle;
+            if (Array.isArray(pl._tracks)) {
+              delete $("plLibTracks").dataset.sig;
+              renderTrackList($("plLibTracks"), pl._tracks, source || "youtube", "Нет треков.");
+              return;
+            }
+            delete $("plLibTracks").dataset.sig;
+            $("plLibTracks").innerHTML = '<div class="hint">Загружаю треки…</div>';
+            const trRes = await api(`/api/player/playlist/${encodeURIComponent(id)}?source=${encodeURIComponent(source)}`);
+            if (!trRes.ok) {
+              $("plLibTracks").innerHTML = `<div class="hint err">${trRes.error || "Ошибка"}</div>`;
+              return;
+            }
+            const tVal = (trRes.data && trRes.data.value) || trRes.data || {};
+            renderTrackList($("plLibTracks"), tVal.tracks || tVal.items || [], source || "youtube", "В плейлисте нет треков.");
+          });
+          $("plLibGrid").appendChild(card);
+        }
+      }
+      $("plLibSource").addEventListener("change", loadPlayerLibrary);
+      $("plLibBackBtn").addEventListener("click", () => {
+        $("plLibTracks").style.display = "none";
+        $("plLibBackBtn").style.display = "none";
+        $("plLibHeading").style.display = "none";
+        $("plLibGrid").style.display = "grid";
+      });
+
+      // ================================================================== PC -> Speaker HTTP MP3 stream
+      async function loadPcStreamInfo() {
+        const [st, devs, auto] = await Promise.all([
+          api("/api/pc-stream/status"),
+          api("/api/pc-stream/devices"),
+          api("/api/autostart"),
+        ]);
+        if (auto && typeof auto.enabled === "boolean") $("autostartChk").checked = auto.enabled;
+        const sel = $("pcStreamDev");
+        const prev = sel.value;
+        sel.innerHTML = "";
+        for (const name of (devs.devices || [])) {
+          const opt = document.createElement("option");
+          opt.value = name;
+          opt.textContent = name;
+          sel.appendChild(opt);
+        }
+        if (st.device && (devs.devices || []).includes(st.device)) sel.value = st.device;
+        else if (prev && (devs.devices || []).includes(prev)) sel.value = prev;
+        else {
+          const pref = (devs.devices || []).find((d) => /cable|personal mix/i.test(d));
+          if (pref) sel.value = pref;
+        }
+        applyPcStreamStatus(st);
+      }
+
+      function applyPcStreamStatus(st) {
+        if (!st) return;
+        $("pcStreamUrl").value = st.url || "";
+        const pill = $("pcStreamPill");
+        pill.className = "pill" + (st.running ? " ok" : (st.error ? " err" : ""));
+        $("pcStreamState").textContent = st.running
+          ? `В эфире · ${st.clients || 0} кл. · ${Math.round((st.bytes_sent || 0) / 1024)} КБ`
+          : "Выключено";
+        $("pcStreamStartBtn").style.display = st.running ? "none" : "inline-flex";
+        $("pcStreamStopBtn").style.display = st.running ? "inline-flex" : "none";
+        if (st.error) showMsg("pcStreamMsg", st.error, "err");
+      }
+
+      $("autostartChk").addEventListener("change", async (e) => {
+        const res = await api("/api/autostart", "POST", { enabled: e.target.checked });
+        if (res.ok) {
+          showMsg("audioMsg", res.enabled ? "Автозапуск с Windows включён (тихий старт в трей и виджет)." : "Автозапуск с Windows выключен.", "ok");
+        } else {
+          e.target.checked = Boolean(res.enabled);
+          showMsg("audioMsg", res.error || "Не удалось изменить автозапуск", "err");
+        }
+      });
+      async function loadServerInfo() {
+        try {
+          const info = await api("/api/server-info");
+          if (!info || !info.ok) return;
+          $("panelBindText").textContent = `${info.bound_host}:${info.bound_port}`;
+          const link = $("panelBindLink");
+          const shownUrl = info.lan_url || info.url || "";
+          link.href = shownUrl;
+          link.textContent = shownUrl ? `Открыть ${shownUrl}` : "";
+          const pill = $("panelBindPill");
+          pill.className = "pill " + (info.restart_needed ? "warn" : "ok");
+          if (info.restart_needed) {
+            showMsg("panelNetMsg", `Сохранено ${info.configured_host}:${info.configured_port}. Сейчас работает ${info.bound_host}:${info.bound_port} — перезапустите приложение, чтобы применить.`, "");
+          } else {
+            const extra = info.lan_ip ? ` (IP ПК в сети: ${info.lan_ip}, HTTP-поток: :${info.stream_port})` : "";
+            showMsg("panelNetMsg", `Активный адрес: ${info.bound_host}:${info.bound_port}${extra}. Для доступа из сети укажите 0.0.0.0.`, "");
+          }
+        } catch {}
+      }
+
+      $("savePanelBtn").addEventListener("click", async () => {
+        const host = ($("cfgLocalHost").value || "").trim() || "127.0.0.1";
+        const port = Math.max(1, Math.min(65535, Number($("cfgLocalPort").value) || 8775));
+        $("cfgLocalHost").value = host;
+        $("cfgLocalPort").value = port;
+        await api("/api/config", "POST", { ui: { panel_host: host, panel_port: port } });
+        await loadServerInfo();
+      });
+
+      $("settingsBtn").addEventListener("click", () => { loadPcStreamInfo(); loadServerInfo(); });
+      $("pcStreamStartBtn").addEventListener("click", async () => {
+        showMsg("pcStreamMsg", "Запускаю поток…", "");
+        const res = await api("/api/pc-stream/start", "POST", {
+          device: $("pcStreamDev").value,
+          bitrate: $("pcStreamBitrate").value,
+        });
+        if (res.ok) {
+          applyPcStreamStatus(res.status);
+          showMsg("pcStreamMsg", `Поток запущен: ${res.status.url}`, "ok");
+        } else {
+          showMsg("pcStreamMsg", res.error || "Ошибка запуска", "err");
+        }
+      });
+      $("pcStreamStopBtn").addEventListener("click", async () => {
+        const res = await api("/api/pc-stream/stop", "POST");
+        applyPcStreamStatus(res.status);
+        showMsg("pcStreamMsg", "Поток остановлен.", "");
+      });
+      $("pcStreamCopyBtn").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText($("pcStreamUrl").value);
+          showMsg("pcStreamMsg", "URL потока скопирован в буфер обмена.", "ok");
+        } catch {
+          $("pcStreamUrl").select();
+          document.execCommand("copy");
+          showMsg("pcStreamMsg", "URL потока скопирован.", "ok");
+        }
+      });
+      setInterval(async () => {
+        if ($("settingsModal").classList.contains("open") && $("tab-audio").classList.contains("active")) {
+          applyPcStreamStatus(await api("/api/pc-stream/status"));
+        }
+      }, 1500);
+    })();
+  </script>
+</body>
+</html>
