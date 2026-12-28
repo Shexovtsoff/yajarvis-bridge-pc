@@ -26,8 +26,10 @@ from app import autostart
 from app.bridge_engine import BridgeEngine
 from app.config import ConfigStore, DEFAULT_CONFIG_PATH
 from app.panel_server import PanelServer
+from app.speaker_api import SpeakerHttpClient
 from app.widget import FloatingWidget
 from app.win_hotkeys import GlobalHotkeyManager
+from app.win_smtc import WindowsMediaControls
 from app.win_tray import TrayIcon
 
 
@@ -129,7 +131,16 @@ def main() -> None:
             "autostart_enabled": autostart.is_enabled(),
         }
 
-    panel = PanelServer(engine, handle_action, host=panel_host, port=panel_port)
+    speaker_api = SpeakerHttpClient(cfg_store)
+    smtc = WindowsMediaControls(engine, speaker_api, on_log=engine.log)
+    panel = PanelServer(
+        engine,
+        handle_action,
+        host=panel_host,
+        port=panel_port,
+        speaker_api=speaker_api,
+        on_media_change=smtc.notify,
+    )
     panel_ref.append(panel)
     hotkeys = GlobalHotkeyManager(cfg_store.get()["hotkeys"], handle_action, on_log=engine.log)
     hotkeys_ref.append(hotkeys)
@@ -141,6 +152,7 @@ def main() -> None:
     if os.name == "nt":
         hotkeys.start()
         tray.start()
+        smtc.start()
 
     print(f"YaJarvis Bridge PC запущен. Панель: {panel.url}")
     if not args.no_panel and bool(cfg_store.get()["ui"].get("open_panel_on_start", True)):
@@ -168,6 +180,7 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        smtc.stop()
         hotkeys.stop()
         tray.stop()
         panel.stop()

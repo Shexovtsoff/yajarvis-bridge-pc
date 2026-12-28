@@ -7,3 +7,7 @@ requests>=2.31
 fastapi>=0.115
 uvicorn>=0.30
 aec-audio-processing>=1.0.1
+winrt-Windows.Media.Playback>=4; sys_platform == "win32"
+winrt-Windows.Media>=4; sys_platform == "win32"
+winrt-Windows.Storage.Streams>=4; sys_platform == "win32"
+winrt-Windows.Foundation>=4; sys_platform == "win32"

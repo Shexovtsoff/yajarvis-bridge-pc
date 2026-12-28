@@ -19,6 +19,7 @@ from app.protocol import FLAG_STREAM_START, KIND_MIC, KIND_MUSIC, pack_frame, un
 from app.vad import RmsVad, SileroVad, SpeechGatedWakePipeline
 from app.wakeword import KwsWakeDetector, OwwWakeDetector
 from app.win_hotkeys import parse_hotkey
+from app.win_smtc import _normalize_cover_to_png, parse_player_metadata
 
 
 class TestProtocol(unittest.TestCase):
@@ -143,6 +144,51 @@ class TestEchoCanceller(unittest.TestCase):
         self.assertEqual(ec.stream_delay_ms, 80)
         passthrough = ec.process_mic_chunk(mic_chunk)
         np.testing.assert_array_equal(passthrough, mic_chunk)
+
+
+class TestWindowsSmtcMetadata(unittest.TestCase):
+    def test_parses_full_track_metadata_and_clamps_position(self) -> None:
+        meta = parse_player_metadata(
+            {
+                "source_name": "YouTube",
+                "playing": True,
+                "paused": False,
+                "pos": 250.0,
+                "dur": 180.0,
+                "cover": "https://example.com/c.jpg",
+                "track": {"Title": "Song", "Author": "Artist", "Album": "Album"},
+            }
+        )
+        self.assertTrue(meta["active"])
+        self.assertTrue(meta["playing"])
+        self.assertEqual(meta["title"], "Song")
+        self.assertEqual(meta["artist"], "Artist")
+        self.assertEqual(meta["album"], "Album")
+        self.assertEqual(meta["art"], "https://example.com/c.jpg")
+        self.assertEqual(meta["pos"], 180.0)
+        self.assertEqual(meta["dur"], 180.0)
+
+    def test_fallback_when_api_unavailable(self) -> None:
+        idle = parse_player_metadata(None, fallback_playing=False)
+        self.assertFalse(idle["active"])
+        playing = parse_player_metadata(None, fallback_playing=True)
+        self.assertTrue(playing["active"])
+        self.assertTrue(playing["playing"])
+        self.assertEqual(playing["title"], "YaJarvis")
+
+    def test_normalizes_webp_cover_to_png(self) -> None:
+        import io
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (800, 600), color=(40, 120, 200)).save(buf, format="WEBP")
+        png = _normalize_cover_to_png(buf.getvalue())
+        self.assertIsNotNone(png)
+        assert png is not None
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        with Image.open(io.BytesIO(png)) as out:
+            self.assertEqual(out.format, "PNG")
+            self.assertLessEqual(max(out.size), 512)
 
 
 if __name__ == "__main__":

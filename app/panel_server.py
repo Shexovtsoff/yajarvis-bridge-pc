@@ -25,12 +25,21 @@ def create_panel_app(
     on_ui_action: Callable[[str], None],
     bound_host: str = "127.0.0.1",
     bound_port: int = 8775,
+    speaker_api: Optional[SpeakerHttpClient] = None,
+    on_media_change: Optional[Callable[[], None]] = None,
 ) -> FastAPI:
     app = FastAPI(title="YaJarvis Bridge PC Panel")
     index_path = WEB_DIR / "index.html"
-    speaker_api = SpeakerHttpClient(engine.config)
+    speaker_api = speaker_api or SpeakerHttpClient(engine.config)
     pc_streamer = PcAudioStreamer(port=8776)
     app.state.pc_streamer = pc_streamer
+
+    def _notify_media() -> None:
+        if on_media_change is not None:
+            try:
+                on_media_change()
+            except Exception:
+                pass
 
     @app.get("/icon.png")
     async def icon_png() -> FileResponse:
@@ -123,6 +132,7 @@ def create_panel_app(
             engine.toggle_mic_mute(payload.get("muted"))
         elif name == "media":
             engine.media(str(payload.get("action") or "play_pause"))
+            _notify_media()
         elif name == "volume_delta":
             engine.adjust_volume(int(payload.get("delta") or 0))
         elif name == "toggle_mute":
@@ -172,6 +182,8 @@ def create_panel_app(
     @app.post("/api/player/action")
     async def player_action(body: dict[str, Any]) -> JSONResponse:
         res = await asyncio.to_thread(speaker_api.music_action, body)
+        if res.get("ok"):
+            _notify_media()
         return JSONResponse(res)
 
     @app.post("/api/player/like")
@@ -277,11 +289,26 @@ def create_panel_app(
 
 
 class PanelServer:
-    def __init__(self, engine: BridgeEngine, on_ui_action: Callable[[str], None], host: str = "127.0.0.1", port: int = 8775) -> None:
+    def __init__(
+        self,
+        engine: BridgeEngine,
+        on_ui_action: Callable[[str], None],
+        host: str = "127.0.0.1",
+        port: int = 8775,
+        speaker_api: Optional[SpeakerHttpClient] = None,
+        on_media_change: Optional[Callable[[], None]] = None,
+    ) -> None:
         self.engine = engine
         self.host = host
         self.port = port
-        self._app = create_panel_app(engine, on_ui_action, bound_host=host, bound_port=port)
+        self._app = create_panel_app(
+            engine,
+            on_ui_action,
+            bound_host=host,
+            bound_port=port,
+            speaker_api=speaker_api,
+            on_media_change=on_media_change,
+        )
         self._server: Optional[uvicorn.Server] = None
         self._thread: Optional[threading.Thread] = None
 
