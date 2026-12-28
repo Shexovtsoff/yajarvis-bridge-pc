@@ -44,6 +44,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "duck_level": 0.22,
         "mic_gain": 1.0,
         "local_chime": True,
+        "aec_enabled": True,
+        "ns_enabled": True,
+        "agc_enabled": True,
+        "aec_delay_ms": 50,
     },
     "vad": {
         "enabled": True,
@@ -155,6 +159,7 @@ class ConfigStore:
             audio["volume"] = int(max(0, min(150, int(audio.get("volume", 85)))))
             audio["duck_level"] = float(max(0.0, min(1.0, float(audio.get("duck_level", 0.22)))))
             audio["mic_gain"] = float(max(0.1, min(4.0, float(audio.get("mic_gain", 1.0)))))
+            audio["aec_delay_ms"] = int(max(0, min(300, int(audio.get("aec_delay_ms", 50)))))
             vad = self._data["vad"]
             if vad.get("engine") not in ("silero", "rms"):
                 vad["engine"] = "silero"

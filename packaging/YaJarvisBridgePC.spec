@@ -13,6 +13,7 @@ datas = [
 ]
 datas += collect_data_files("onnxruntime")
 datas += collect_data_files("sounddevice")
+datas += collect_data_files("aec_audio_processing")
 
 hiddenimports = [
     "uvicorn.logging",
@@ -27,6 +28,7 @@ hiddenimports = [
     "uvicorn.lifespan.on",
 ]
 hiddenimports += collect_submodules("websockets")
+hiddenimports += collect_submodules("aec_audio_processing")
 
 a = Analysis(
     [str(ROOT / "main.py")],

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from app.aec import EchoCanceller
 from app.config import ConfigStore, MODELS_DIR
 from app.protocol import FLAG_STREAM_START, KIND_MIC, KIND_MUSIC, pack_frame, unpack_frame
 from app.vad import RmsVad, SileroVad, SpeechGatedWakePipeline
@@ -94,6 +95,54 @@ class TestHotkeys(unittest.TestCase):
         self.assertIsNotNone(parse_hotkey("Shift+Win+F9"))
         self.assertIsNone(parse_hotkey(""))
         self.assertIsNone(parse_hotkey("Ctrl+InvalidKey"))
+
+
+class TestEchoCanceller(unittest.TestCase):
+    def test_cancels_delayed_echo(self) -> None:
+        ec = EchoCanceller(aec_enabled=True, ns_enabled=True, agc_enabled=True, stream_delay_ms=40)
+        if not ec.available:
+            self.skipTest("aec-audio-processing is not installed")
+        self.assertTrue(ec.active)
+        self.assertTrue(ec.ns_active)
+        self.assertTrue(ec.agc_active)
+
+        rng = np.random.default_rng(42)
+        far = (rng.normal(0, 0.25, 16000 * 2) * 32767).astype("<i2")
+        delay = 640  # 40 ms
+        near = np.zeros_like(far)
+        near[delay:] = (far[:-delay] * 0.5).astype("<i2")
+
+        in_rms = []
+        out_rms = []
+        for off in range(0, len(far) - 320, 320):
+            ec.feed_reference_16k_mono(far[off : off + 320])
+            cleaned = ec.process_mic_chunk(near[off : off + 320])
+            self.assertEqual(cleaned.shape, (320,))
+            self.assertEqual(cleaned.dtype, np.int16)
+            if off >= 16000:
+                x = near[off : off + 320].astype(np.float32)
+                o = cleaned.astype(np.float32)
+                in_rms.append(float(np.sqrt(np.mean(x * x))))
+                out_rms.append(float(np.sqrt(np.mean(o * o))))
+
+        att_db = 20.0 * np.log10((np.mean(out_rms) + 1e-6) / (np.mean(in_rms) + 1e-6))
+        self.assertLess(att_db, -15.0)
+
+    def test_48k_stereo_reference_and_passthrough(self) -> None:
+        ec = EchoCanceller(aec_enabled=True, ns_enabled=True, agc_enabled=True, stream_delay_ms=50)
+        mix_48k = np.full((960, 2), 0.1, dtype=np.float32)
+        ec.feed_reference_48k_stereo(mix_48k)
+        mic_chunk = np.full(320, 1000, dtype=np.int16)
+        cleaned = ec.process_mic_chunk(mic_chunk)
+        self.assertEqual(cleaned.shape, (320,))
+
+        ec.configure(aec_enabled=False, ns_enabled=False, agc_enabled=False, stream_delay_ms=80)
+        self.assertFalse(ec.active)
+        self.assertFalse(ec.ns_active)
+        self.assertFalse(ec.agc_active)
+        self.assertEqual(ec.stream_delay_ms, 80)
+        passthrough = ec.process_mic_chunk(mic_chunk)
+        np.testing.assert_array_equal(passthrough, mic_chunk)
 
 
 if __name__ == "__main__":

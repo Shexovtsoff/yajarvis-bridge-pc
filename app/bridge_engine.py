@@ -14,6 +14,7 @@ import numpy as np
 import requests
 import websockets
 
+from app.aec import EchoCanceller
 from app.audio_engine import AudioOutputMixer, MIC_CHANNELS, MIC_RATE, MicCapture, list_audio_devices
 from app.config import ConfigStore, MODELS_DIR
 from app.protocol import (
@@ -83,18 +84,29 @@ class BridgeEngine:
         self._probe_seq = 0
         self._probe_pending: dict[int, float] = {}
 
-        # Audio I/O
+        # Audio I/O + WebRTC echo/noise cancellation
+        audio_cfg = cfg["audio"]
+        self._mic_muted = bool(audio_cfg.get("mic_muted", False))
+        self._mic_gain = max(0.1, min(4.0, float(audio_cfg.get("mic_gain", 1.0))))
+        self.aec = EchoCanceller(
+            aec_enabled=bool(audio_cfg.get("aec_enabled", True)),
+            ns_enabled=bool(audio_cfg.get("ns_enabled", True)),
+            agc_enabled=bool(audio_cfg.get("agc_enabled", True)),
+            stream_delay_ms=int(audio_cfg.get("aec_delay_ms", 50)),
+        )
         self.mixer = AudioOutputMixer(
-            device=cfg["audio"].get("output_device"),
-            volume=cfg["audio"].get("volume", 85),
-            muted=cfg["audio"].get("muted", False),
-            duck_level=cfg["audio"].get("duck_level", 0.22),
+            device=audio_cfg.get("output_device"),
+            volume=audio_cfg.get("volume", 85),
+            muted=audio_cfg.get("muted", False),
+            duck_level=audio_cfg.get("duck_level", 0.22),
+            on_render=self.aec.feed_reference_48k_stereo,
         )
         self._mic_raw_q: queue.Queue[np.ndarray] = queue.Queue(maxsize=80)
+        # Keep MicCapture gain at 1.0 so AEC sees unclipped raw PCM; gain is applied after AEC.
         self.mic = MicCapture(
             on_chunk=self._on_mic_chunk,
-            device=cfg["audio"].get("input_device"),
-            gain=cfg["audio"].get("mic_gain", 1.0),
+            device=audio_cfg.get("input_device"),
+            gain=1.0,
         )
 
         # VAD + WakeWord pipeline (initialized on dedicated worker thread)
@@ -125,6 +137,14 @@ class BridgeEngine:
             self.log(f"Ошибка микрофона: {self.mic.error}", "err")
         self._dsp_thread.start()
         self._ws_thread.start()
+        if self.aec.available:
+            flags = [k for k, on in (("AEC", self.aec.active), ("NS", self.aec.ns_active), ("AGC", self.aec.agc_active)) if on]
+            if flags:
+                self.log(f"Обработка микрофона: {', '.join(flags)} (задержка {self.aec.stream_delay_ms} мс)")
+            else:
+                self.log("Обработка микрофона (AEC/NS/AGC): отключена в настройках")
+        else:
+            self.log(f"AEC/NS недоступен (установите aec-audio-processing): {self.aec.load_error}", "warn")
         self.log("YaJarvis Bridge PC запущен")
 
     def stop(self) -> None:
@@ -191,6 +211,10 @@ class BridgeEngine:
                 "mic_streaming": self.mic_streaming,
                 "manual_mic": self.manual_mic,
                 "mic_muted": bool(cfg["audio"].get("mic_muted", False)),
+                "aec_available": self.aec.available,
+                "aec_active": self.aec.active,
+                "ns_active": self.aec.ns_active,
+                "agc_active": self.aec.agc_active,
                 "vad_prob": round(self.vad_prob, 3),
                 "wake_prob": round(self.wake_prob, 3),
                 "wake_threshold": round(wake_thr, 3),
@@ -224,10 +248,18 @@ class BridgeEngine:
             duck_level=new["audio"].get("duck_level", 0.22),
         )
 
-        # Update mic
-        self.mic.set_gain(new["audio"].get("mic_gain", 1.0))
-        if new["audio"].get("input_device") != old["audio"].get("input_device"):
-            self.mic.set_device(new["audio"].get("input_device"))
+        # Update mic & AEC/NS/AGC
+        audio_new = new["audio"]
+        self._mic_muted = bool(audio_new.get("mic_muted", False))
+        self._mic_gain = max(0.1, min(4.0, float(audio_new.get("mic_gain", 1.0))))
+        self.aec.configure(
+            aec_enabled=bool(audio_new.get("aec_enabled", True)),
+            ns_enabled=bool(audio_new.get("ns_enabled", True)),
+            agc_enabled=bool(audio_new.get("agc_enabled", True)),
+            stream_delay_ms=int(audio_new.get("aec_delay_ms", 50)),
+        )
+        if audio_new.get("input_device") != old["audio"].get("input_device"):
+            self.mic.set_device(audio_new.get("input_device"))
             if self.mic.error:
                 self.log(f"Ошибка микрофона: {self.mic.error}", "err")
 
@@ -442,25 +474,33 @@ class BridgeEngine:
             except Exception:
                 pass
 
-    def _on_mic_chunk(self, pcm: np.ndarray, level: float) -> None:
-        if bool(self.config.get()["audio"].get("mic_muted", False)):
+    def _on_mic_chunk(self, pcm: np.ndarray, _level: float) -> None:
+        if self._mic_muted:
             self.mic_level = 0.0
             return
-        self.mic_level = level
+        cleaned = self.aec.process_mic_chunk(pcm)
+        gain = self._mic_gain
+        if gain != 1.0:
+            arr = np.clip(cleaned.astype(np.float32) * gain, -32768.0, 32767.0)
+            cleaned = arr.astype(np.int16)
+        else:
+            arr = cleaned.astype(np.float32)
+        rms = float(np.sqrt(np.mean((arr / 32768.0) ** 2)))
+        self.mic_level = min(1.0, rms * 6.0)
         try:
-            self._mic_raw_q.put_nowait(pcm)
+            self._mic_raw_q.put_nowait(cleaned)
         except queue.Full:
             try:
                 self._mic_raw_q.get_nowait()
             except queue.Empty:
                 pass
             try:
-                self._mic_raw_q.put_nowait(pcm)
+                self._mic_raw_q.put_nowait(cleaned)
             except queue.Full:
                 pass
 
         if self.mic_streaming and self.connected and self._loop and self._tx_pcm_q:
-            raw = pcm.tobytes()
+            raw = cleaned.tobytes()
             self._loop.call_soon_threadsafe(self._enqueue_tx_pcm, raw)
 
     def _enqueue_tx_pcm(self, raw: bytes) -> None:

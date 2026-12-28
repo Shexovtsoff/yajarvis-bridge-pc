@@ -987,6 +987,18 @@
             <input id="duckLevel" type="range" min="0" max="100" step="2" value="22">
           </div>
         </div>
+        <div class="grid-2" style="margin-top:12px;align-items:center">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <label class="check" title="Убирает голос и музыку с динамиков ПК из сигнала микрофона (WebRTC AEC)"><input id="aecEnabled" type="checkbox" checked><span>Эхоподавление (AEC)</span></label>
+            <label class="check" title="Подавляет фоновый шум (WebRTC NS)"><input id="nsEnabled" type="checkbox" checked><span>Шумоподавление (NS)</span></label>
+            <label class="check" title="Выравнивает громкость речи (WebRTC AGC)"><input id="agcEnabled" type="checkbox" checked><span>Автоусиление (AGC)</span></label>
+          </div>
+          <div class="range-field">
+            <div class="range-head"><span>Задержка эха (AEC)</span><b id="aecDelayVal">50 мс</b></div>
+            <input id="aecDelayMs" type="range" min="0" max="300" step="10" value="50">
+          </div>
+        </div>
+        <div id="aecStatusHint" class="hint" style="margin-top:4px">WebRTC AEC/NS/AGC работает и для WakeWord, и во время диалога с Джарвисом.</div>
         <div class="grid-2" style="margin-top:12px">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <label class="check"><input id="localChime" type="checkbox"><span>Звук отклика</span></label>
@@ -1170,6 +1182,12 @@
         $("duckLevel").value = Math.round((a.duck_level ?? 0.22) * 100);
         $("duckVal").textContent = `${Math.round((a.duck_level ?? 0.22) * 100)}%`;
         $("localChime").checked = Boolean(a.local_chime);
+        $("aecEnabled").checked = a.aec_enabled !== false;
+        $("nsEnabled").checked = a.ns_enabled !== false;
+        $("agcEnabled").checked = a.agc_enabled !== false;
+        const aecDelay = Number(a.aec_delay_ms ?? 50);
+        $("aecDelayMs").value = aecDelay;
+        $("aecDelayVal").textContent = `${aecDelay} мс`;
 
         const u = cfg.ui || {};
         $("cfgLocalHost").value = u.panel_host || "127.0.0.1";
@@ -1538,8 +1556,24 @@
 
         $("micBar").style.width = `${Math.min(100, Math.round((s.mic_level || 0) * 100))}%`;
         $("micStateLbl").textContent = micMuted ? "Выключен" : (s.mic_streaming ? "Передача" : "Мониторинг");
-        $("micGainBadge").textContent = `16 кГц · ${Number(a.mic_gain ?? 1.0).toFixed(2)}×`;
+        const dspTags = [];
+        if (s.aec_active) dspTags.push("AEC");
+        if (s.ns_active) dspTags.push("NS");
+        if (s.agc_active) dspTags.push("AGC");
+        const dspStr = dspTags.length ? ` · ${dspTags.join("/")}` : "";
+        $("micGainBadge").textContent = `16 кГц${dspStr} · ${Number(a.mic_gain ?? 1.0).toFixed(2)}×`;
         $("txCount").textContent = `${s.sent_frames || 0} пак.`;
+        if ($("aecStatusHint")) {
+          if (s.aec_available === false) {
+            $("aecStatusHint").textContent = "WebRTC AEC/NS недоступен — установите пакет aec-audio-processing.";
+            $("aecStatusHint").className = "hint err";
+          } else {
+            $("aecStatusHint").textContent = dspTags.length
+              ? `Активно: ${dspTags.join(", ")} (WebRTC) — работает и для WakeWord, и во время диалога.`
+              : "WebRTC AEC/NS/AGC отключён — микрофон передаётся без обработки.";
+            $("aecStatusHint").className = "hint";
+          }
+        }
 
         $("rxBar").style.width = `${Math.min(100, Math.round((s.rx_level || 0) * 100))}%`;
         $("rxStateLbl").textContent = s.rx_stream_label || (s.music_receiving ? "Музыка" : "Нет потока");
@@ -1986,6 +2020,7 @@
         api("/api/config", "POST", { audio: { mic_gain: g } });
       });
       $("duckLevel").addEventListener("input", (e) => $("duckVal").textContent = `${e.target.value}%`);
+      $("aecDelayMs").addEventListener("input", (e) => $("aecDelayVal").textContent = `${e.target.value} мс`);
       $("widgetOpacity").addEventListener("input", (e) => $("widgetOpacityVal").textContent = `${e.target.value}%`);
 
       const showMsg = (id, text, kind = "ok") => {
@@ -2065,6 +2100,10 @@
             mic_gain: Number($("micGain").value),
             duck_level: Number($("duckLevel").value) / 100,
             local_chime: $("localChime").checked,
+            aec_enabled: $("aecEnabled").checked,
+            ns_enabled: $("nsEnabled").checked,
+            agc_enabled: $("agcEnabled").checked,
+            aec_delay_ms: Number($("aecDelayMs").value),
           },
           ui: {
             theme: $("uiTheme").value,

@@ -152,7 +152,14 @@ class _RingBus:
 class AudioOutputMixer:
     """Multi-bus 48 kHz stereo mixer with smooth voice ducking & optional sync buffer."""
 
-    def __init__(self, device: Optional[int] = None, volume: int = 85, muted: bool = False, duck_level: float = 0.22) -> None:
+    def __init__(
+        self,
+        device: Optional[int] = None,
+        volume: int = 85,
+        muted: bool = False,
+        duck_level: float = 0.22,
+        on_render: Optional[Callable[[np.ndarray], None]] = None,
+    ) -> None:
         self._lock = threading.Lock()
         self._device = device
         self._volume = max(0, min(150, int(volume))) / 100.0
@@ -160,6 +167,7 @@ class AudioOutputMixer:
         self._duck_level = max(0.0, min(1.0, float(duck_level)))
         self._duck_active = False
         self._music_gain_cur = 1.0
+        self._on_render = on_render
 
         self._voice = _RingBus(max_seconds=3.0)
         self._cue = _RingBus(max_seconds=2.0)
@@ -290,7 +298,13 @@ class AudioOutputMixer:
             master = 0.0 if self._muted else self._volume
             mg = self._music_gain_cur
 
-        mix = (voice + cue + music * mg + chime) * master
+        mix = np.clip((voice + cue + music * mg + chime) * master, -1.0, 1.0)
+        cb = self._on_render
+        if cb is not None:
+            try:
+                cb(mix)
+            except Exception:
+                pass
         rms = float(np.sqrt(np.mean(mix * mix)))
         self._rx_level = min(1.0, rms * 3.8)
         pcm_i16 = np.clip(mix * 32767.0, -32768.0, 32767.0).astype("<i2")
