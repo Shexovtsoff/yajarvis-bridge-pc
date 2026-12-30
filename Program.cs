@@ -130,7 +130,7 @@ internal sealed class TrayAppContext : ApplicationContext
         int zoomPct = JsonUtil.AsInt(ui["zoom_percent"], 100);
         string theme = ui["theme"]?.ToString() ?? "jarvis";
         bool showSpkIcons = ui["show_speaker_icons"]?.GetValue<bool>() != false;
-        _panelForm = new PanelForm(_server.Url, zoomPct, theme, showSpkIcons);
+        _panelForm = new PanelForm(_server.Url, zoomPct, theme, showSpkIcons, _engine.Config);
         _panelForm.FormClosed += (_, _) =>
         {
             _panelForm?.Dispose();
@@ -210,6 +210,7 @@ internal sealed class TrayAppContext : ApplicationContext
         _tray.Dispose();
         _smtc.Dispose();
         _widget.Dispose();
+        _panelForm?.SaveBounds();
         _panelForm?.Dispose();
         _hotkeys.Dispose();
         _server.Dispose();

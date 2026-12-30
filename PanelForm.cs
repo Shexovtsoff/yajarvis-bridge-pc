@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -14,23 +15,25 @@ namespace YajarvisHub;
 public sealed class PanelForm : Form
 {
     private readonly string _homeUrl;
+    private readonly ConfigStore? _config;
     private readonly WebView2 _webView;
     private readonly SwitchBar _navBar;
     private bool _ready;
     private string? _pendingUrl;
     private string _activeSpeakerUrl = "";
     private double _zoomFactor = 1.0;
+    private Rectangle _lastNormalBounds = new(0, 0, 1000, 840);
+    private bool _boundsInitialized;
 
-    public PanelForm(string url, int zoomPercent = 100, string theme = "jarvis", bool showSpeakerIcons = true)
+    public PanelForm(string url, int zoomPercent = 100, string theme = "jarvis", bool showSpeakerIcons = true, ConfigStore? config = null)
     {
         _homeUrl = url;
+        _config = config;
         _zoomFactor = Math.Clamp(zoomPercent, 100, 150) / 100.0;
         Text = "Yajarvis Hub";
-        Width = 1000;
-        Height = 840;
         MinimumSize = new Size(740, 560);
-        StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(14, 18, 28);
+        RestoreBoundsFromConfig();
 
         using var icoStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("YajarvisHub.Assets.icon.ico");
         if (icoStream is not null) Icon = new Icon(icoStream);
@@ -50,7 +53,93 @@ public sealed class PanelForm : Form
         Controls.Add(_webView);
         Controls.Add(_navBar);
 
-        Load += async (_, _) => await InitWebViewAsync();
+        Load += async (_, _) =>
+        {
+            if (WindowState == FormWindowState.Normal) _lastNormalBounds = Bounds;
+            _boundsInitialized = true;
+            await InitWebViewAsync();
+        };
+        Move += (_, _) => TrackNormalBounds();
+        Resize += (_, _) => TrackNormalBounds();
+        ResizeEnd += (_, _) => TrackNormalBounds();
+        FormClosing += (_, _) => SaveBounds();
+    }
+
+    private void RestoreBoundsFromConfig()
+    {
+        int w = 1000;
+        int h = 840;
+        int? x = null;
+        int? y = null;
+        bool maximized = false;
+
+        if (_config?.Get()["ui"] is JsonObject ui)
+        {
+            w = Math.Clamp(JsonUtil.AsInt(ui["panel_width"], 1000), MinimumSize.Width, 4096);
+            h = Math.Clamp(JsonUtil.AsInt(ui["panel_height"], 840), MinimumSize.Height, 4096);
+            if (ui["panel_x"] is JsonValue jx && jx.TryGetValue<int>(out var px)) x = px;
+            if (ui["panel_y"] is JsonValue jy && jy.TryGetValue<int>(out var py)) y = py;
+            maximized = ui["panel_maximized"]?.GetValue<bool>() == true;
+        }
+
+        Width = w;
+        Height = h;
+
+        if (x.HasValue && y.HasValue)
+        {
+            var candidate = new Rectangle(x.Value, y.Value, w, h);
+            bool visibleOnAnyScreen = Screen.AllScreens.Any(s =>
+            {
+                var inter = Rectangle.Intersect(s.WorkingArea, candidate);
+                return inter.Width >= 100 && inter.Height >= 60;
+            });
+            if (visibleOnAnyScreen)
+            {
+                StartPosition = FormStartPosition.Manual;
+                Location = candidate.Location;
+                _lastNormalBounds = candidate;
+            }
+            else
+            {
+                StartPosition = FormStartPosition.CenterScreen;
+                _lastNormalBounds = new Rectangle(0, 0, w, h);
+            }
+        }
+        else
+        {
+            StartPosition = FormStartPosition.CenterScreen;
+            _lastNormalBounds = new Rectangle(0, 0, w, h);
+        }
+
+        if (maximized) WindowState = FormWindowState.Maximized;
+    }
+
+    private void TrackNormalBounds()
+    {
+        if (!_boundsInitialized || IsDisposed || WindowState != FormWindowState.Normal) return;
+        if (Width >= MinimumSize.Width && Height >= MinimumSize.Height)
+            _lastNormalBounds = Bounds;
+    }
+
+    public void SaveBounds()
+    {
+        if (_config is null || IsDisposed) return;
+        var rect = WindowState == FormWindowState.Normal ? Bounds : _lastNormalBounds;
+        if (rect.Width < MinimumSize.Width || rect.Height < MinimumSize.Height) return;
+
+        bool maximized = WindowState == FormWindowState.Maximized;
+        var uiPatch = new JsonObject
+        {
+            ["panel_width"] = rect.Width,
+            ["panel_height"] = rect.Height,
+            ["panel_maximized"] = maximized
+        };
+        if (_boundsInitialized || (rect.X != 0 || rect.Y != 0))
+        {
+            uiPatch["panel_x"] = rect.X;
+            uiPatch["panel_y"] = rect.Y;
+        }
+        _config.Update(new JsonObject { ["ui"] = uiPatch });
     }
 
     public void SetZoom(int zoomPercent)

@@ -99,6 +99,11 @@ public sealed class ConfigStore
             ["zoom_percent"] = 100,
             ["panel_host"] = "127.0.0.1",
             ["panel_port"] = 8775,
+            ["panel_x"] = null,
+            ["panel_y"] = null,
+            ["panel_width"] = 1000,
+            ["panel_height"] = 840,
+            ["panel_maximized"] = false,
             ["open_panel_on_start"] = true,
             ["theme"] = "jarvis",
             ["speaker_skin"] = "classic",
@@ -197,6 +202,8 @@ public sealed class ConfigStore
             ClampDouble(ui, "widget_opacity", 0.45, 1.0, 0.96);
             ClampInt(ui, "zoom_percent", 100, 150, 100);
             ClampInt(ui, "panel_port", 1, 65535, 8775);
+            ClampInt(ui, "panel_width", 740, 4096, 1000);
+            ClampInt(ui, "panel_height", 560, 4096, 840);
             var h = (ui["panel_host"]?.ToString() ?? "127.0.0.1").Trim();
             ui["panel_host"] = string.IsNullOrEmpty(h) ? "127.0.0.1" : h;
             var th = ui["theme"]?.ToString() ?? "jarvis";
