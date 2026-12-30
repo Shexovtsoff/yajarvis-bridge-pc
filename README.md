@@ -1,7 +1,7 @@
 # Yajarvis Hub
 
-[![Release](https://img.shields.io/github/v/release/Shexovtsoff/yajarvis-bridge-pc)](https://github.com/Shexovtsoff/yajarvis-bridge-pc/releases/latest)
-[![Windows x64](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/Shexovtsoff/yajarvis-bridge-pc/releases/latest)
+[![Release](https://img.shields.io/github/v/release/Shexovtsoff/yajarvis-hub-pc)](https://github.com/Shexovtsoff/yajarvis-hub-pc/releases/latest)
+[![Windows x64](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/Shexovtsoff/yajarvis-hub-pc/releases/latest)
 [![.NET 11](https://img.shields.io/badge/.NET-11.0%20WinForms%20%2B%20WebView2-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/11.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -21,7 +21,7 @@
 
 ## Установка (Windows x64)
 
-1. Скачайте свежий установщик **`YajarvisHub-Setup-*.exe`** со страницы [Releases](https://github.com/Shexovtsoff/yajarvis-bridge-pc/releases/latest).
+1. Скачайте свежий установщик **`YajarvisHub-Setup-*.exe`** со страницы [Releases](https://github.com/Shexovtsoff/yajarvis-hub-pc/releases/latest).
 2. Запустите установщик и следуйте подсказкам (при желании отметьте ярлык на рабочем столе и **автозапуск с Windows**).
 3. Запустите **Yajarvis Hub** с рабочего стола или из меню «Пуск».
 
