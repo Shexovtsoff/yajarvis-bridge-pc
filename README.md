@@ -8,9 +8,12 @@
 Нативное Windows-приложение для подключения ПК к умным колонкам на ядре [YaJarvis](https://github.com/newfpv/YaJarvis) через плагин **«Аудиомост» ([`audio-bridge`](https://github.com/Shexovtsoff/yajarvis-plugin-audio-bridge))**: виртуальная колонка и микрофон с нативным **WebRTC AEC/NS/AGC**, **Silero VAD (ONNX)** и **WakeWord «Джарвис»**, поиск колонок в локальной сети со встроенным `WebView2`, единый плеер с drag-and-drop очередью и компактный сворачивающийся виджет.
 
 <p align="center">
-  <img src="docs/screenshots/speaker.jpg" width="260" alt="Колонка — скин Колба" />
-  <img src="docs/screenshots/player.jpg" width="260" alt="Встроенный плеер YaJarvis" />
-  <img src="docs/screenshots/outputs.png" width="260" alt="Вывод звука и стереопара" />
+  <img src="docs/screenshots/speaker.jpg" width="400" alt="Колонка — скин Колба" />
+  <img src="docs/screenshots/player.jpg" width="400" alt="Встроенный плеер YaJarvis" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/webview.jpg" width="400" alt="Встроенная веб-панель колонки (WebView2)" />
+  <img src="docs/screenshots/widget.png" width="400" alt="Плавающий виджет Yajarvis Hub" />
 </p>
 
 > [!NOTE]
