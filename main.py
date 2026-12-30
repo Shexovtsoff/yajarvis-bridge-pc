@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import threading
 import webbrowser
 
 # Under PyInstaller console=False or pythonw.exe, sys.stdout/sys.stderr are None,
@@ -26,6 +27,7 @@ from app import autostart
 from app.bridge_engine import BridgeEngine
 from app.config import ConfigStore, DEFAULT_CONFIG_PATH
 from app.panel_server import PanelServer
+from app.single_instance import SingleInstanceLock
 from app.speaker_api import SpeakerHttpClient
 from app.widget import FloatingWidget
 from app.win_hotkeys import GlobalHotkeyManager
@@ -66,13 +68,23 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg_store = ConfigStore(Path(args.config).resolve())
+    ui_cfg = cfg_store.get()["ui"]
+    panel_host = str(ui_cfg.get("panel_host") or "127.0.0.1").strip() or "127.0.0.1"
+    panel_port = int(ui_cfg.get("panel_port", 8775))
+
+    instance_lock = SingleInstanceLock()
+    if not instance_lock.acquire():
+        existing_url = f"http://{panel_host}:{panel_port}/"
+        print(f"YaJarvis Bridge PC уже запущен. Панель: {existing_url}")
+        if not args.no_panel:
+            _open_app_window(existing_url)
+        return
+
     if args.no_widget:
         cfg_store.update({"ui": {"show_widget": False}})
 
     engine = BridgeEngine(cfg_store)
-    ui_cfg = cfg_store.get()["ui"]
-    panel_host = str(ui_cfg.get("panel_host") or "127.0.0.1").strip() or "127.0.0.1"
-    panel_port = int(ui_cfg.get("panel_port", 8775))
+    stop_event = threading.Event()
 
     widget_ref: list[FloatingWidget] = []
     hotkeys_ref: list[GlobalHotkeyManager] = []
@@ -116,8 +128,7 @@ def main() -> None:
             if widget_ref:
                 widget_ref[0].post_command("quit")
             else:
-                engine.stop()
-                os._exit(0)
+                stop_event.set()
 
     def get_tray_state() -> dict:
         snap = engine.snapshot()
@@ -160,11 +171,9 @@ def main() -> None:
 
     try:
         if args.headless:
-            import time
-
-            while True:
+            while not stop_event.is_set():
                 tray.update()
-                time.sleep(0.5)
+                stop_event.wait(0.5)
         else:
             widget = FloatingWidget(engine, handle_action)
             widget_ref.append(widget)
@@ -185,6 +194,7 @@ def main() -> None:
         tray.stop()
         panel.stop()
         engine.stop()
+        instance_lock.release()
 
 
 if __name__ == "__main__":
