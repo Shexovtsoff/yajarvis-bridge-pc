@@ -1988,6 +1988,9 @@
         if (micMuted) {
           gp.className = "pill err";
           $("gateText").textContent = "Микрофон выкл";
+        } else if (s.busy_by_other) {
+          gp.className = "pill warn";
+          $("gateText").textContent = `Занят: ${s.busy_by_name || "другое устройство"}`;
         } else if (!w.enabled) {
           gp.className = "pill warn";
           $("gateText").textContent = "WakeWord выкл";
@@ -2004,6 +2007,7 @@
         if (s.dialog_state === "listening") { stName = "listening"; stLabel = "Слушаю"; }
         else if (s.dialog_state === "thinking") { stName = "thinking"; stLabel = "Думаю"; }
         else if (s.dialog_state === "speaking") { stName = "speaking"; stLabel = "Говорю"; }
+        else if (s.busy_by_other) { stName = "idle"; stLabel = s.busy_by_name ? `Занят (${s.busy_by_name})` : "Занят"; }
         else if (s.rx_stream_label) { stName = "speaking"; stLabel = s.rx_stream_label; }
         else if (s.gate_open || s.speech_active) { stName = "gate"; stLabel = "Речь"; }
         else if (s.connected) { stName = "connected"; stLabel = "Готова"; }

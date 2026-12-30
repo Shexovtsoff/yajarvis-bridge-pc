@@ -104,7 +104,7 @@ public sealed class PanelServer : IDisposable
                     ["restart_needed"] = ch != BoundHost || cp != BoundPort,
                     ["stream_port"] = JsonUtil.AsInt(st["port"], 8776),
                     ["stream_url"] = st["url"]?.ToString() ?? $"http://{lanIp}:8776/pc.mp3",
-                    ["runtime"] = "win32-csharp-net8-webview2"
+                    ["runtime"] = "win32-csharp-net11-webview2"
                 });
                 return;
             }

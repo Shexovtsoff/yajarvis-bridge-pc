@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/Shexovtsoff/yajarvis-bridge-pc)](https://github.com/Shexovtsoff/yajarvis-bridge-pc/releases/latest)
 [![Windows x64](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/Shexovtsoff/yajarvis-bridge-pc/releases/latest)
-[![.NET 8](https://img.shields.io/badge/.NET-8.0%20WinForms%20%2B%20WebView2-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/8.0)
+[![.NET 11](https://img.shields.io/badge/.NET-11.0%20WinForms%20%2B%20WebView2-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/11.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 Нативное Windows-приложение для подключения ПК к умным колонкам на ядре [YaJarvis](https://github.com/newfpv/YaJarvis) через плагин **«Аудиомост» ([`audio-bridge`](https://github.com/Shexovtsoff/yajarvis-plugin-audio-bridge))**: виртуальная колонка и микрофон с нативным **WebRTC AEC/NS/AGC**, **Silero VAD (ONNX)** и **WakeWord «Джарвис»**, поиск колонок в локальной сети со встроенным `WebView2`, единый плеер с drag-and-drop очередью и компактный сворачивающийся виджет.
@@ -77,7 +77,7 @@
 
 ```text
 .
-├── YajarvisHub.csproj               # Проект .NET 8 (WinForms + WebView2)
+├── YajarvisHub.csproj               # Проект .NET 11 (WinForms + WebView2)
 ├── Program.cs                       # Точка входа, трей, автозапуск, hotkeys
 ├── BridgeEngine.cs                  # WebSocket-клиент AudioBridge и логика выводов
 ├── AudioEngine.cs                   # Захват/вывод PCM (NAudio), VAD, WakeWord, chime
@@ -107,7 +107,7 @@
 
 ## Сборка из исходников
 
-Требуется **.NET 8 SDK** (Windows) и опционально **Inno Setup 6** для сборки установщика:
+Требуется **.NET 11 SDK** (Windows) и опционально **Inno Setup 6** для сборки установщика:
 
 ```powershell
 dotnet build YajarvisHub.csproj -c Release

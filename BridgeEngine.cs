@@ -31,6 +31,14 @@ public sealed class BridgeEngine : IDisposable
     private string _nodeId = "";
     private string _nodeName = "";
     private string _dialogState = "";
+    private bool _inOwnDialog;
+    private bool _busy;
+    private string _busyById = "";
+    private string _busyByName = "";
+    private bool _pendingTrigger;
+    private string _pendingTriggerSource = "";
+    private string _pendingTriggerRoute = "self";
+    private int _pendingTriggerSeq;
     private bool _musicPlaying;
     private string _rxStreamLabel = "";
     private string _rxFormat = "";
@@ -121,6 +129,10 @@ public sealed class BridgeEngine : IDisposable
                 ["node_id"] = _nodeId,
                 ["node_name"] = !string.IsNullOrEmpty(_nodeName) ? _nodeName : cfg["connection"]?["node_name"]?.ToString() ?? "",
                 ["dialog_state"] = _dialogState,
+                ["busy"] = _busy,
+                ["busy_by_id"] = _busyById,
+                ["busy_by_name"] = _busyByName,
+                ["busy_by_other"] = IsBusyByOtherLocked(),
                 ["music_playing"] = _musicPlaying,
                 ["music_receiving"] = Audio.MusicReceiving,
                 ["rx_stream_label"] = _rxStreamLabel,
@@ -207,11 +219,15 @@ public sealed class BridgeEngine : IDisposable
 
     public void SendJson(JsonObject obj) => _cmdTx.Writer.TryWrite(obj.ToJsonString());
 
+    private bool IsBusyByOtherLocked() =>
+        _busy && !_inOwnDialog && (string.IsNullOrEmpty(_busyById) || _busyById != _nodeId);
+
     public void Trigger(string source)
     {
         var cfg = Config.Get();
         var route = cfg["connection"]?["reply_target"]?.ToString() ?? "self";
         bool shouldCancel = false;
+        int reqSeq = 0;
         lock (_stateLock)
         {
             if (!_connected)
@@ -220,14 +236,16 @@ public sealed class BridgeEngine : IDisposable
                 Log("warn", "Активация невозможна: нет подключения");
                 return;
             }
-            if (_dialogState is "listening" or "thinking" or "speaking" && source != "wakeword")
+            if ((_inOwnDialog || _pendingTrigger || _dialogState is "listening" or "thinking" or "speaking") && source != "wakeword")
             {
                 shouldCancel = true;
             }
             else
             {
-                _dialogState = "listening";
-                _micStreaming = true;
+                _pendingTrigger = true;
+                _pendingTriggerSource = source;
+                _pendingTriggerRoute = route;
+                reqSeq = ++_pendingTriggerSeq;
                 _errorText = "";
             }
         }
@@ -236,8 +254,43 @@ public sealed class BridgeEngine : IDisposable
             Cancel();
             return;
         }
-        if (cfg["audio"]?["local_chime"]?.GetValue<bool>() != false) Audio.PlayChime("wake");
-        Audio.SetFlags(true, true, _musicPlaying);
+        // Pre-flight check via audio-bridge v0.4.8+ get_mic_status (server also locks atomically on trigger).
+        SendJson(new JsonObject { ["type"] = "get_mic_status" });
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(1500);
+            string? src = null, rt = null;
+            lock (_stateLock)
+            {
+                if (_pendingTrigger && _pendingTriggerSeq == reqSeq)
+                {
+                    _pendingTrigger = false;
+                    src = _pendingTriggerSource;
+                    rt = _pendingTriggerRoute;
+                }
+            }
+            if (src is not null && rt is not null)
+                SendActualTrigger(src, rt);
+        });
+    }
+
+    private void SendActualTrigger(string source, string route)
+    {
+        bool musicPlaying;
+        lock (_stateLock)
+        {
+            if (!_connected) return;
+            _inOwnDialog = true;
+            _dialogState = "listening";
+            _micStreaming = true;
+            _busy = true;
+            _busyById = _nodeId;
+            _busyByName = _nodeName;
+            _errorText = "";
+            musicPlaying = _musicPlaying;
+        }
+        if (Config.Get()["audio"]?["local_chime"]?.GetValue<bool>() != false) Audio.PlayChime("wake");
+        Audio.SetFlags(true, true, musicPlaying);
         Audio.SetDucking(true);
         SendJson(new JsonObject { ["type"] = "trigger", ["reply_target"] = route });
         var label = source switch
@@ -253,13 +306,20 @@ public sealed class BridgeEngine : IDisposable
 
     public void Cancel()
     {
-        SendJson(new JsonObject { ["type"] = "cancel" });
-        if (Config.Get()["audio"]?["local_chime"]?.GetValue<bool>() != false) Audio.PlayChime("cancel");
+        bool wasActive;
+        bool wasPending;
         lock (_stateLock)
         {
+            wasActive = _inOwnDialog || _dialogState is "listening" or "thinking" or "speaking";
+            wasPending = _pendingTrigger;
+            _pendingTrigger = false;
+            _inOwnDialog = false;
             _dialogState = "";
             _micStreaming = _manualMic;
         }
+        if (wasActive)
+            SendJson(new JsonObject { ["type"] = "cancel" });
+        if ((wasActive || wasPending) && Config.Get()["audio"]?["local_chime"]?.GetValue<bool>() != false) Audio.PlayChime("cancel");
         Audio.SetFlags(_manualMic, false, _musicPlaying);
         Audio.SetDucking(false);
         Audio.ResetWakeAfterDialog();
@@ -663,7 +723,22 @@ public sealed class BridgeEngine : IDisposable
     private async Task RunSessionAsync(ClientWebSocket ws, string route, CancellationToken ct)
     {
         using var sessCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var sendLock = new SemaphoreSlim(1, 1);
         var tok = sessCts.Token;
+
+        async Task SafeSendAsync(byte[] payload, WebSocketMessageType msgType)
+        {
+            await sendLock.WaitAsync(tok);
+            try
+            {
+                if (ws.State == WebSocketState.Open)
+                    await ws.SendAsync(payload, msgType, true, tok);
+            }
+            finally
+            {
+                sendLock.Release();
+            }
+        }
 
         SendJson(new JsonObject { ["type"] = "config", ["reply_target"] = route, ["mic_mode"] = "jarvis" });
         SendJson(new JsonObject { ["type"] = "get_outputs" });
@@ -716,7 +791,7 @@ public sealed class BridgeEngine : IDisposable
             {
                 if (ws.State != WebSocketState.Open) break;
                 var bytes = Encoding.UTF8.GetBytes(json);
-                await ws.SendAsync(bytes, WebSocketMessageType.Text, true, tok);
+                await SafeSendAsync(bytes, WebSocketMessageType.Text);
             }
         }, tok);
 
@@ -726,14 +801,14 @@ public sealed class BridgeEngine : IDisposable
             {
                 if (ws.State != WebSocketState.Open) break;
                 bool stream;
-                lock (_stateLock) stream = _micStreaming;
+                lock (_stateLock) stream = _micStreaming && _inOwnDialog || _manualMic;
                 if (!stream) continue;
                 var rt = Config.Get()["connection"]?["reply_target"]?.ToString() ?? "self";
                 var frame = Protocol.PackFrame(Protocol.KindMic, Protocol.RouteFlag(rt), 1, 16000, _micSeq++, pcm);
                 if (frame is not null)
                 {
                     Interlocked.Increment(ref _sentFrames);
-                    await ws.SendAsync(frame, WebSocketMessageType.Binary, true, tok);
+                    await SafeSendAsync(frame, WebSocketMessageType.Binary);
                 }
             }
         }, tok);
@@ -761,8 +836,22 @@ public sealed class BridgeEngine : IDisposable
             SignalReconnect(); // re-signal for outer loop if needed
         }, tok);
 
-        await Task.WhenAny(recvTask, cmdTask, micTask, syncTask, watchTask);
+        var done = await Task.WhenAny(recvTask, cmdTask, micTask, syncTask, watchTask);
+        if (done.IsFaulted && done.Exception is not null)
+            Log("warn", $"WS поток завершился с ошибкой: {done.Exception.GetBaseException().Message}");
         sessCts.Cancel();
+        lock (_stateLock)
+        {
+            _pendingTrigger = false;
+            _inOwnDialog = false;
+            _dialogState = "";
+            _micStreaming = _manualMic;
+            _busy = false;
+            _busyById = "";
+            _busyByName = "";
+        }
+        Audio.SetFlags(_manualMic, false, _musicPlaying);
+        Audio.SetDucking(false);
         try { if (ws.State == WebSocketState.Open) await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None); } catch { }
     }
 
@@ -774,16 +863,83 @@ public sealed class BridgeEngine : IDisposable
             case "hello":
                 var id = evt["node_id"]?.ToString() ?? "";
                 var name = evt["name"]?.ToString() ?? "";
+                bool hBusy = evt["busy"]?.GetValue<bool>() ?? (evt["in_dialog"]?.GetValue<bool>() ?? false);
+                var hActiveId = evt["active_dialog_node"]?.ToString() ?? "";
                 lock (_stateLock)
                 {
                     _nodeId = id;
                     if (!string.IsNullOrEmpty(name)) _nodeName = name;
                     _musicPlaying = evt["music_playing"]?.GetValue<bool>() == true;
+                    _busy = hBusy;
+                    _busyById = hActiveId;
+                    _busyByName = "";
                 }
                 if (evt["outputs"] is JsonObject o) MergeOutputsEvent(o);
                 if (!string.IsNullOrEmpty(name))
                     Config.Update(new JsonObject { ["connection"] = new JsonObject { ["node_name"] = name } });
-                Log("info", $"Узел «{name}» ({id}) готов");
+                Log("info", $"Узел «{name}» ({id}) готов" + (hBusy ? " (канал сейчас занят)" : ""));
+                break;
+            case "mic_status":
+                bool avail = evt["available"]?.GetValue<bool>() ?? true;
+                bool mBusy = evt["busy"]?.GetValue<bool>() ?? !avail;
+                var mActiveId = evt["active_node_id"]?.ToString() ?? "";
+                var mByName = evt["by_name"]?.ToString() ?? "";
+                string? fireSrc = null, fireRt = null;
+                bool denied = false;
+                lock (_stateLock)
+                {
+                    _busy = mBusy;
+                    _busyById = mActiveId;
+                    _busyByName = mByName;
+                    if (_pendingTrigger)
+                    {
+                        _pendingTrigger = false;
+                        if (avail)
+                        {
+                            fireSrc = _pendingTriggerSource;
+                            fireRt = _pendingTriggerRoute;
+                        }
+                        else
+                        {
+                            denied = true;
+                            var busyLabel = string.IsNullOrEmpty(mByName) ? "другое устройство" : mByName;
+                            _errorText = $"Микрофон занят: {busyLabel}";
+                        }
+                    }
+                }
+                if (fireSrc is not null && fireRt is not null)
+                    SendActualTrigger(fireSrc, fireRt);
+                else if (denied)
+                {
+                    Audio.ResetWakeAfterDialog();
+                    var busyLabel = string.IsNullOrEmpty(mByName) ? "другое устройство" : mByName;
+                    Log("warn", $"Активация отклонена — микрофон сейчас занят («{busyLabel}»)");
+                }
+                break;
+            case "busy":
+                var bById = evt["by_node_id"]?.ToString() ?? "";
+                var bByName = evt["by_name"]?.ToString() ?? "";
+                var bMsg = evt["message"]?.ToString() ?? (string.IsNullOrEmpty(bByName) ? "Микрофон сейчас занят." : $"Микрофон сейчас занят («{bByName}»).");
+                bool resetBusy = false;
+                lock (_stateLock)
+                {
+                    _pendingTrigger = false;
+                    _busy = true;
+                    _busyById = bById;
+                    _busyByName = bByName;
+                    _errorText = bMsg;
+                    if (_inOwnDialog && bById != _nodeId)
+                    {
+                        _inOwnDialog = false;
+                        _dialogState = "";
+                        _micStreaming = _manualMic;
+                        Audio.SetFlags(_micStreaming, false, _musicPlaying);
+                        Audio.SetDucking(false);
+                        resetBusy = true;
+                    }
+                }
+                if (resetBusy) Audio.ResetWakeAfterDialog();
+                Log("warn", bMsg);
                 break;
             case "outputs":
                 MergeOutputsEvent(evt);
@@ -818,12 +974,21 @@ public sealed class BridgeEngine : IDisposable
                 break;
             case "state":
                 var dlg = evt["dialog"]?.ToString() ?? "";
+                bool sBusy = evt["busy"]?.GetValue<bool>() ?? (dlg != "ended" && !string.IsNullOrEmpty(dlg));
+                var sActiveId = evt["active_node_id"]?.ToString() ?? "";
+                var sByName = evt["by_name"]?.ToString() ?? "";
                 bool resetWake = false;
                 lock (_stateLock)
                 {
                     if (dlg == "ended")
                     {
+                        _pendingTrigger = false;
+                        _inOwnDialog = false;
                         _dialogState = "";
+                        _busy = false;
+                        _busyById = "";
+                        _busyByName = "";
+                        _errorText = "";
                         _micStreaming = _manualMic;
                         Audio.SetFlags(_micStreaming, false, _musicPlaying);
                         Audio.SetDucking(false);
@@ -831,10 +996,26 @@ public sealed class BridgeEngine : IDisposable
                     }
                     else if (dlg is "listening" or "thinking" or "speaking")
                     {
-                        _dialogState = dlg;
-                        _micStreaming = true;
-                        Audio.SetFlags(true, true, _musicPlaying);
-                        Audio.SetDucking(true);
+                        _busy = sBusy;
+                        _busyById = sActiveId;
+                        _busyByName = sByName;
+                        bool mine = (!string.IsNullOrEmpty(_nodeId) && sActiveId == _nodeId)
+                            || (string.IsNullOrEmpty(sActiveId) && _inOwnDialog);
+                        if (mine)
+                        {
+                            _dialogState = dlg;
+                            _micStreaming = true;
+                            Audio.SetFlags(true, true, _musicPlaying);
+                            Audio.SetDucking(true);
+                        }
+                        else
+                        {
+                            _inOwnDialog = false;
+                            _dialogState = "";
+                            _micStreaming = _manualMic;
+                            Audio.SetFlags(_micStreaming, false, _musicPlaying);
+                            Audio.SetDucking(false);
+                        }
                     }
                 }
                 if (resetWake) Audio.ResetWakeAfterDialog();
