@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
+    <AssemblyName>YajarvisHub</AssemblyName>
+    <Product>Yajarvis Hub</Product>
+    <Title>Yajarvis Hub</Title>
+    <RootNamespace>YajarvisHub</RootNamespace>
+    <Version>0.4.0</Version>
+    <SatelliteResourceLanguages>en;ru</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="SoundFlow.Extensions.WebRtc.Apm" Version="1.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web\index.html" LogicalName="YajarvisHub.Web.index.html" />
+    <EmbeddedResource Include="Assets\icon.png" LogicalName="YajarvisHub.Assets.icon.png" />
+    <EmbeddedResource Include="Assets\icon.ico" LogicalName="YajarvisHub.Assets.icon.ico" />
+    <Content Include="models\oww.bin;models\wake_oww.bin;models\wake.bin;models\silero_vad.onnx" Link="models\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

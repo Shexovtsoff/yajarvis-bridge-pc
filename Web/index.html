@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YaJarvis Bridge PC</title>
+  <title>Yajarvis Hub</title>
   <link rel="icon" type="image/png" href="/icon.png">
   <link rel="shortcut icon" href="/favicon.ico">
   <style>
@@ -89,18 +89,18 @@
     header {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 10px;
+      gap: 10px 14px;
       background: color-mix(in srgb, var(--surface) 92%, transparent);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 12px 16px;
       backdrop-filter: blur(10px);
     }
-    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; }
-    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
-    .brand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1; }
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 5px; }
+    .brand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 36px; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px;
       font-size: 12px; font-weight: 600;
@@ -118,7 +118,51 @@
     .pill.gate { color: #bbf7d0; border-color: rgba(34,197,94,.5); background: rgba(20,83,45,.3); }
     .pill.gate .dot { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
 
-    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; min-height: 36px; }
+    .header-actions > button { height: 36px; padding: 0 13px; box-sizing: border-box; }
+    .header-actions > button.icon-btn { padding: 0 12px; }
+    .speakers-strip {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 7px 12px;
+      backdrop-filter: blur(8px);
+    }
+    .speakers-strip-lbl {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px;
+      color: var(--muted); margin-right: 2px; white-space: nowrap;
+    }
+    .spk-chip {
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 6px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      transition: border-color .15s, background .15s, transform .08s;
+    }
+    .spk-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .spk-chip.current { border-color: color-mix(in srgb, var(--accent) 65%, transparent); }
+    .spk-chip.offline { opacity: .55; }
+    .spk-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: #64748b; }
+    .spk-chip .spk-ic { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--text); opacity: .9; }
+    .spk-chip .spk-ic svg { width: 15px; height: 15px; }
+    .spk-chip.online .dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+    .spk-chip .spk-ip { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .spk-chip .spk-tag {
+      font-size: 10px; padding: 1px 6px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent-ink); font-weight: 700;
+    }
+    .spk-scan-btn {
+      margin-left: auto; padding: 4px 9px; border-radius: 999px; font-size: 12px;
+      color: var(--muted);
+    }
+    .strip-sep {
+      width: 1px; height: 20px; background: var(--border); flex-shrink: 0; margin: 0 2px;
+    }
+    .spk-output-btn {
+      padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .spk-scan-btn.spinning svg { animation: spkSpin 0.9s linear infinite; }
+    @keyframes spkSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     button {
       font: inherit; cursor: pointer;
       border: 1px solid var(--border);
@@ -520,13 +564,14 @@
 
     /* Top view switcher */
     .nav-switch {
-      display: inline-flex; align-items: center; gap: 4px;
+      display: inline-flex; align-items: center; gap: 3px; height: 36px; box-sizing: border-box;
       background: var(--bg); border: 1px solid var(--border);
       border-radius: 11px; padding: 3px;
     }
     .nav-switch button {
       border: none; background: transparent; color: var(--muted);
-      padding: 5px 12px; font-size: 12.5px; border-radius: 8px;
+      height: 28px; padding: 0 12px; font-size: 12.5px; border-radius: 8px;
+      display: inline-flex; align-items: center; justify-content: center;
     }
     .nav-switch button.active { background: var(--surface-2); color: var(--text); }
     .view-pane { display: none !important; }
@@ -622,6 +667,62 @@
     .track-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .track-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .track-dur { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .q-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .q-head .op-group-label { margin: 0; }
+    .q-head .hint { font-size: 11.5px; margin: 0; }
+    .track-list.q-list { position: relative; }
+    .track-row-wrap {
+      display: flex; align-items: center; gap: 2px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      transition: background .12s, border-color .12s;
+    }
+    .track-row-wrap:hover { border-color: rgba(56,189,248,.45); background: rgba(24,32,50,.9); }
+    .track-row-wrap .track-row {
+      flex: 1; min-width: 0; width: auto; border: 0; background: transparent;
+      padding: 8px 8px 8px 4px; border-radius: 12px;
+    }
+    .track-row-wrap .track-row:hover { border-color: transparent; background: transparent; }
+    .track-row-wrap .track-row.with-grip { padding-left: 2px; }
+    .q-grip {
+      display: grid; place-items: center; width: 28px; min-height: 44px; flex-shrink: 0;
+      padding: 0 0 0 4px; border: 0; background: transparent; color: rgba(255,255,255,.35);
+      touch-action: none; cursor: grab; user-select: none; transition: color .12s;
+    }
+    .q-grip:hover, .q-grip:focus-visible { color: rgba(255,255,255,.9); }
+    .q-grip:active { cursor: grabbing; }
+    .q-grip:disabled { opacity: .28; cursor: not-allowed; }
+    .q-rm {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; padding: 0; margin-right: 6px; flex-shrink: 0;
+      border: 0; border-radius: 8px; background: transparent;
+      color: var(--muted); opacity: .55; font-size: 16px; line-height: 1; cursor: pointer;
+    }
+    .q-rm:hover:not(:disabled) { opacity: 1; color: #fca5a5; background: rgba(239,68,68,.16); }
+    .track-list.q-sorting { cursor: grabbing; user-select: none; overflow-anchor: none; }
+    .track-list.q-sorting::before {
+      content: ""; position: absolute; inset: 0 0 auto 0; height: var(--q-h, 58px);
+      border-radius: 12px; background: rgba(255,255,255,.05);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+      transform: translateY(var(--slot, 0px)); pointer-events: none;
+    }
+    .track-list.q-sorting .track-row-wrap {
+      transition: transform .16s cubic-bezier(.22,.75,.22,1);
+    }
+    .track-row-wrap.q-lifted { opacity: 0; }
+    .track-row-wrap.q-move-up { transform: translateY(calc(-1 * var(--q-step, 64px))); }
+    .track-row-wrap.q-move-down { transform: translateY(var(--q-step, 64px)); }
+    .q-row-floating {
+      position: fixed; inset: 0 auto auto 0; z-index: 10050;
+      display: flex; align-items: center; gap: 2px; pointer-events: none;
+      border-radius: 12px; background: var(--surface-2, #1e293b); color: var(--text);
+      border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+      box-shadow: 0 14px 34px rgba(0,0,0,.6);
+      will-change: transform;
+    }
+    .q-row-floating * { pointer-events: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .track-list.q-sorting .track-row-wrap { transition: none; }
+    }
     .search-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
     .search-bar input { flex: 1; min-width: 180px; }
     .login-card {
@@ -655,7 +756,7 @@
       <div class="brand">
         <div class="brand-row">
           <img src="/icon.png" alt="" style="width:28px;height:28px;border-radius:50%;flex-shrink:0">
-          <h1>YaJarvis Bridge PC</h1>
+          <h1>Yajarvis Hub</h1>
           <span id="connPill" class="pill"><span class="dot"></span><span id="connText">Отключено</span></span>
           <span id="gatePill" class="pill"><span class="dot"></span><span id="gateText">VAD: ожидание</span></span>
         </div>
@@ -676,6 +777,22 @@
         <button id="disconnectBtn" type="button" style="display:none">Отключить</button>
       </div>
     </header>
+
+    <div id="speakersStrip" class="speakers-strip" aria-label="Физические колонки в сети">
+      <span class="speakers-strip-lbl">Колонки в сети</span>
+      <div id="speakersChipList" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <span class="hint" style="font-size:12px">Поиск…</span>
+      </div>
+      <span class="strip-sep" aria-hidden="true"></span>
+      <button id="outputPickerBtn" class="spk-output-btn" type="button" title="Выбор вывода звука (колонка, мультирум, стереопара, ПК)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7.5" r="1"/></svg>
+        Вывод: <span id="outputLabel">Колонка</span>
+      </button>
+      <button id="scanSpeakersBtn" class="spk-scan-btn" type="button" title="Пересканировать локальную сеть (:8080)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
+        Обновить
+      </button>
+    </div>
 
     <section id="viewSpeaker" class="card view-pane active">
       <div class="stage-grid">
@@ -741,11 +858,11 @@
 
         <div class="controls-col">
           <div class="quick-row">
-            <button id="wwToggleBtn" type="button">WakeWord: ВКЛ</button>
-            <button id="outputPickerBtn" type="button">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:15px;height:15px"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7.5" r="1"/></svg>
-              Вывод: <span id="outputLabel">Колонка</span>
+            <button id="quickMicBtn" type="button" title="Включить или полностью выключить микрофон (VAD и WakeWord)">
+              <svg id="quickMicIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>
+              <span id="quickMicLbl">Микрофон: ВКЛ</span>
             </button>
+            <button id="wwToggleBtn" type="button">WakeWord: ВКЛ</button>
             <span id="hkHint" class="pill" style="font-size:11px">Ctrl+Alt+Space</span>
           </div>
 
@@ -807,7 +924,6 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center">
           <button id="plRefreshBtn" type="button" style="padding:5px 10px;font-size:12px">Обновить</button>
-          <button id="plOutputsBtn" type="button" style="padding:5px 10px;font-size:12px">Вывод</button>
           <button id="plLogoutBtn" type="button" style="padding:5px 10px;font-size:12px;display:none">Выйти</button>
         </div>
       </div>
@@ -870,8 +986,11 @@
         </div>
 
         <div id="ptab-queue" class="player-subpane">
-          <div class="op-group-label" style="margin-bottom:8px">Далее в очереди</div>
-          <div id="plQueueList" class="track-list"><div class="hint">Очередь пуста.</div></div>
+          <div class="q-head">
+            <div class="op-group-label">Далее в очереди</div>
+            <div id="plQueueStatus" class="hint"></div>
+          </div>
+          <div id="plQueueList" class="track-list q-list"><div class="hint">Очередь пуста.</div></div>
           <div class="op-group-label" style="margin:14px 0 8px">История</div>
           <div id="plHistoryList" class="track-list"><div class="hint">История пуста.</div></div>
         </div>
@@ -912,9 +1031,12 @@
       </div>
       <div class="tabs">
         <button class="tab-btn active" data-tab="vad" type="button">VAD и WakeWord</button>
-        <button class="tab-btn" data-tab="audio" type="button">Аудио и виджет</button>
+        <button class="tab-btn" data-tab="audio" type="button">Звук</button>
+        <button class="tab-btn" data-tab="aec" type="button">Эхо и шум</button>
+        <button class="tab-btn" data-tab="ui" type="button">Виджет и вид</button>
+        <button class="tab-btn" data-tab="stream" type="button">Поток ПК</button>
+        <button class="tab-btn" data-tab="hotkeys" type="button">Клавиши</button>
         <button class="tab-btn" data-tab="conn" type="button">Подключение</button>
-        <button class="tab-btn" data-tab="hotkeys" type="button">Горячие клавиши</button>
       </div>
 
       <div id="tab-conn" class="tab-pane">
@@ -1005,19 +1127,6 @@
 
       <div id="tab-audio" class="tab-pane">
         <div class="stack">
-          <label class="field">Тема оформления
-            <select id="uiTheme">
-              <option value="jarvis">YaJarvis (Янтарь)</option>
-              <option value="bridge">Bridge (Синяя)</option>
-              <option value="emerald">Графит (Изумруд)</option>
-            </select>
-          </label>
-          <label class="field">Скин колонки
-            <select id="uiSkin">
-              <option value="classic">Классическая колонка</option>
-              <option value="brain_jar">Колба с мозгом</option>
-            </select>
-          </label>
           <label class="field">Микрофон (ввод)<select id="inDevice"></select></label>
           <label class="field">Динамики / наушники (вывод)<select id="outDevice"></select></label>
         </div>
@@ -1031,79 +1140,111 @@
             <input id="duckLevel" type="range" min="0" max="100" step="2" value="22">
           </div>
         </div>
-        <div class="grid-2" style="margin-top:12px;align-items:center">
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-            <label class="check" title="Убирает голос и музыку с динамиков ПК из сигнала микрофона (WebRTC AEC)"><input id="aecEnabled" type="checkbox" checked><span>Эхоподавление (AEC)</span></label>
-            <label class="check" title="Подавляет фоновый шум (WebRTC NS)"><input id="nsEnabled" type="checkbox" checked><span>Шумоподавление (NS)</span></label>
-            <label class="check" title="Выравнивает громкость речи (WebRTC AGC)"><input id="agcEnabled" type="checkbox" checked><span>Автоусиление (AGC)</span></label>
-          </div>
-          <div class="range-field">
-            <div class="range-head"><span>Задержка эха (AEC)</span><b id="aecDelayVal">50 мс</b></div>
-            <input id="aecDelayMs" type="range" min="0" max="300" step="10" value="50">
-          </div>
-        </div>
-        <div id="aecStatusHint" class="hint" style="margin-top:4px">WebRTC AEC/NS/AGC работает и для WakeWord, и во время диалога с Джарвисом.</div>
-        <div class="grid-2" style="margin-top:12px">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <label class="check"><input id="localChime" type="checkbox"><span>Звук отклика</span></label>
-            <label class="check"><input id="widgetShow" type="checkbox"><span>Виджет</span></label>
-            <label class="check"><input id="widgetTop" type="checkbox"><span>Поверх окон</span></label>
-            <label class="check"><input id="autostartChk" type="checkbox"><span>Автозапуск с Windows</span></label>
-          </div>
-          <div class="range-field">
-            <div class="range-head"><span>Непрозрачность виджета</span><b id="widgetOpacityVal">96%</b></div>
-            <input id="widgetOpacity" type="range" min="45" max="100" step="1" value="96">
-          </div>
+        <div style="margin-top:12px">
+          <label class="check"><input id="localChime" type="checkbox"><span>Звук отклика (chime при активации / отмене)</span></label>
         </div>
         <div class="actions-row">
           <button id="saveAudioBtn" class="primary" type="button">Сохранить</button>
           <button id="refreshDevicesBtn" type="button">Обновить устройства</button>
         </div>
         <div id="audioMsg" class="hint" style="margin-top:8px"></div>
+      </div>
 
-        <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-            <b style="font-size:13.5px">Трансляция звука ПК → колонка (HTTP MP3)</b>
-            <span id="pcStreamPill" class="pill"><span class="dot"></span><span id="pcStreamState">Выключено</span></span>
+      <div id="tab-aec" class="tab-pane">
+        <div class="stack">
+          <label class="check" title="Убирает голос и музыку с динамиков ПК из сигнала микрофона"><input id="aecEnabled" type="checkbox" checked><span>Эхоподавление (AEC — NLMS адаптивный фильтр)</span></label>
+          <label class="check" title="Подавляет фоновый шум"><input id="nsEnabled" type="checkbox" checked><span>Шумоподавление (NS)</span></label>
+          <label class="check" title="Выравнивает громкость речи"><input id="agcEnabled" type="checkbox" checked><span>Автоусиление (AGC)</span></label>
+          <div class="range-field" style="margin-top:6px">
+            <div class="range-head"><span>Задержка эха (AEC)</span><b id="aecDelayVal">50 мс</b></div>
+            <input id="aecDelayMs" type="range" min="0" max="300" step="10" value="50">
           </div>
-          <div class="stack">
-            <label class="field">Источник захвата (dshow / VB-Cable / Elgato Mix)<select id="pcStreamDev"></select></label>
-            <div class="grid-2" style="align-items:end">
-              <label class="field">Битрейт MP3
-                <select id="pcStreamBitrate">
-                  <option value="128k">128 kbps (быстрее)</option>
-                  <option value="192k" selected>192 kbps (баланс)</option>
-                  <option value="256k">256 kbps</option>
-                  <option value="320k">320 kbps</option>
-                </select>
-              </label>
-              <div style="display:flex;gap:8px">
-                <button id="pcStreamStartBtn" class="primary" type="button" style="flex:1">Запустить поток</button>
-                <button id="pcStreamStopBtn" class="danger" type="button" style="display:none;flex:1">Остановить</button>
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center">
-              <input id="pcStreamUrl" type="text" readonly value="http://—:8776/pc.mp3">
-              <button id="pcStreamCopyBtn" type="button">Копировать</button>
-            </div>
-          </div>
-          <div id="pcStreamMsg" class="hint" style="margin-top:6px">Добавьте этот URL как станцию в <b>Плагины → Радио</b> на колонке (или откройте в VLC для проверки).</div>
         </div>
+        <div id="aecStatusHint" class="hint" style="margin-top:8px">AEC/NS/AGC работает и для WakeWord, и во время диалога с Джарвисом.</div>
+        <div class="actions-row">
+          <button id="saveAecBtn" class="primary" type="button">Применить</button>
+        </div>
+        <div id="aecMsg" class="hint" style="margin-top:8px"></div>
+      </div>
+
+      <div id="tab-ui" class="tab-pane">
+        <div class="grid-2">
+          <label class="field">Тема оформления
+            <select id="uiTheme">
+              <option value="jarvis">YaJarvis (Янтарь)</option>
+              <option value="bridge">Bridge (Синяя)</option>
+              <option value="emerald">Графит (Изумруд)</option>
+            </select>
+          </label>
+          <label class="field">Скин колонки
+            <select id="uiSkin">
+              <option value="classic">Классическая колонка</option>
+              <option value="brain_jar">Колба с мозгом</option>
+            </select>
+          </label>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:14px">
+          <label class="check"><input id="widgetShow" type="checkbox"><span>Показывать виджет</span></label>
+          <label class="check"><input id="widgetTop" type="checkbox"><span>Виджет поверх окон</span></label>
+          <label class="check"><input id="autostartChk" type="checkbox"><span>Автозапуск с Windows</span></label>
+          <label class="check"><input id="showSpeakerIcons" type="checkbox"><span>Иконки колонок</span></label>
+        </div>
+        <div class="range-field" style="margin-top:12px">
+          <div class="range-head"><span>Непрозрачность виджета</span><b id="widgetOpacityVal">96%</b></div>
+          <input id="widgetOpacity" type="range" min="45" max="100" step="1" value="96">
+        </div>
+        <div class="range-field" style="margin-top:12px">
+          <div class="range-head"><span>Масштаб WebView (окно приложения)</span><b id="uiZoomVal">100%</b></div>
+          <input id="uiZoom" type="range" min="100" max="150" step="5" value="100">
+        </div>
+        <div class="actions-row">
+          <button id="saveUiBtn" class="primary" type="button">Сохранить</button>
+        </div>
+        <div id="uiMsg" class="hint" style="margin-top:8px"></div>
+      </div>
+
+      <div id="tab-stream" class="tab-pane">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
+          <b style="font-size:13.5px">Трансляция звука ПК → колонка (HTTP MP3)</b>
+          <span id="pcStreamPill" class="pill"><span class="dot"></span><span id="pcStreamState">Выключено</span></span>
+        </div>
+        <div class="stack">
+          <label class="field">Источник захвата (dshow / VB-Cable / Elgato Mix)<select id="pcStreamDev"></select></label>
+          <div class="grid-2" style="align-items:end">
+            <label class="field">Битрейт MP3
+              <select id="pcStreamBitrate">
+                <option value="128k">128 kbps (быстрее)</option>
+                <option value="192k" selected>192 kbps (баланс)</option>
+                <option value="256k">256 kbps</option>
+                <option value="320k">320 kbps</option>
+              </select>
+            </label>
+            <div style="display:flex;gap:8px">
+              <button id="pcStreamStartBtn" class="primary" type="button" style="flex:1">Запустить поток</button>
+              <button id="pcStreamStopBtn" class="danger" type="button" style="display:none;flex:1">Остановить</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="pcStreamUrl" type="text" readonly value="http://—:8776/pc.mp3">
+            <button id="pcStreamCopyBtn" type="button">Копировать</button>
+          </div>
+        </div>
+        <div id="pcStreamMsg" class="hint" style="margin-top:6px">Добавьте этот URL как станцию в <b>Плагины → Радио</b> на колонке (или откройте в VLC для проверки).</div>
       </div>
 
       <div id="tab-hotkeys" class="tab-pane">
         <div class="grid-3">
-          <label class="field">Активировать Джарвиса<input id="hkTrigger" type="text"></label>
-          <label class="field">Вкл/выкл WakeWord<input id="hkWake" type="text"></label>
-          <label class="field">Открыть панель<input id="hkPanel" type="text"></label>
-          <label class="field">Play / Pause<input id="hkPlay" type="text"></label>
-          <label class="field">Следующий трек<input id="hkNext" type="text"></label>
-          <label class="field">Предыдущий трек<input id="hkPrev" type="text"></label>
+          <label class="field">Активировать Джарвиса<input id="hkTrigger" class="hk-input" type="text" readonly placeholder="Нажмите для записи…"></label>
+          <label class="field">Вкл/выкл WakeWord<input id="hkWake" class="hk-input" type="text" readonly placeholder="Нажмите для записи…"></label>
+          <label class="field">Открыть панель<input id="hkPanel" class="hk-input" type="text" readonly placeholder="Нажмите для записи…"></label>
+          <label class="field">Play / Pause<input id="hkPlay" class="hk-input" type="text" readonly placeholder="Нажмите для записи…"></label>
+          <label class="field">Следующий трек<input id="hkNext" class="hk-input" type="text" readonly placeholder="Нажмите для записи…"></label>
+          <label class="field">Предыдущий трек<input id="hkPrev" class="hk-input" type="text" readonly placeholder="Нажмите для записи…"></label>
         </div>
         <div class="actions-row">
           <button id="saveHotkeysBtn" class="primary" type="button">Применить</button>
         </div>
-        <div id="hkMsg" class="hint" style="margin-top:8px">Формат: <code>Ctrl+Alt+Space</code>, <code>Ctrl+Alt+Right</code>, <code>F1..F12</code>.</div>
+        <div id="hkMsg" class="hint" style="margin-top:8px">Кликните в любое поле и просто нажмите комбинацию клавиш (например <code>Ctrl+Alt+Space</code>, <code>F8</code>). <code>Backspace</code> — очистить, <code>Esc</code> — отменить.</div>
       </div>
     </div>
   </div>
@@ -1244,6 +1385,12 @@
         $("widgetTop").checked = Boolean(u.widget_always_on_top);
         $("widgetOpacity").value = Math.round((u.widget_opacity ?? 0.96) * 100);
         $("widgetOpacityVal").textContent = `${Math.round((u.widget_opacity ?? 0.96) * 100)}%`;
+        const zPct = Math.round(u.zoom_percent ?? 100);
+        $("uiZoom").value = zPct;
+        $("uiZoomVal").textContent = `${zPct}%`;
+        showSpeakerIconsPref = u.show_speaker_icons !== false;
+        $("showSpeakerIcons").checked = showSpeakerIconsPref;
+        if (typeof renderSpeakersStrip === "function") renderSpeakersStrip();
 
         const h = cfg.hotkeys || {};
         $("hkTrigger").value = h.trigger || "";
@@ -1342,6 +1489,8 @@
       let opDragX = 0;
       let opDragY = 0;
       let opPendingSnap = null;
+      let opOrderLock = null;
+      let opOrderLockUntil = 0;
       let opGroupCtx = { stereoHead: [], physItems: [], virtItems: [] };
 
       function sendOutput(payload) {
@@ -1356,7 +1505,11 @@
         if (fromIdx < 0 || fromIdx >= target.length || toIdx < 0 || toIdx >= target.length) return;
         const moved = target.splice(fromIdx, 1)[0];
         target.splice(toIdx, 0, moved);
+        const prevOrder = Array.isArray(outputsState.output_order) ? outputsState.output_order : [];
         const order = [...opGroupCtx.stereoHead, ...physList.map((o) => o.id), ...virtList.map((o) => o.id)];
+        for (const pid of prevOrder) {
+          if (pid && !order.includes(pid)) order.push(pid);
+        }
         const allOutputs = Array.isArray(outputsState.outputs) ? outputsState.outputs : [];
         const byId = new Map(allOutputs.map((o) => [o.id, o]));
         const nextOutputs = order.map((id) => byId.get(id)).filter(Boolean);
@@ -1364,6 +1517,8 @@
           if (!nextOutputs.includes(o)) nextOutputs.push(o);
         }
         const nextSnap = { ...outputsState, output_order: order, outputs: nextOutputs };
+        opOrderLock = order;
+        opOrderLockUntil = Date.now() + 1800;
         lastOutputsHash = "";
         renderOutputs(nextSnap, true);
         sendOutput({ order });
@@ -1447,10 +1602,20 @@
       function opDropDrag(event) {
         if (!opDrag || opDrag.pointer !== event.pointerId) return;
         opDragOver(event);
-        const { group, index, to } = opDrag;
+        const { group, index, to, grip, pointer } = opDrag;
         opPendingSnap = null;
-        opCancelDrag();
-        opApplyReorder(group, index, to);
+        if (index !== to) {
+          // Tear down ghost/capture cleanly and apply reorder in the same frame (no 1-frame snap-back).
+          opDrag = null;
+          cancelAnimationFrame(opDragFrame);
+          if (opGhost) { opGhost.remove(); opGhost = null; }
+          if (grip && grip.hasPointerCapture && grip.hasPointerCapture(pointer)) {
+            grip.releasePointerCapture(pointer);
+          }
+          opApplyReorder(group, index, to);
+        } else {
+          opCancelDrag();
+        }
       }
 
       function opBeginDrag(event, group, index, count) {
@@ -1595,6 +1760,21 @@
           return;
         }
         if (opDrag) opCancelDrag();
+        if (opOrderLock) {
+          const incomingOrder = Array.isArray(snap.output_order) ? snap.output_order : [];
+          const sameOrder = incomingOrder.length === opOrderLock.length && incomingOrder.every((id, i) => id === opOrderLock[i]);
+          if (sameOrder || Date.now() >= opOrderLockUntil) {
+            opOrderLock = null;
+          } else if (Array.isArray(snap.outputs)) {
+            const rank = (item) => {
+              const i = opOrderLock.indexOf(item.id);
+              return i >= 0 ? i : 1e9;
+            };
+            const physSorted = snap.outputs.filter((x) => x.group !== "virtual").sort((a, b) => rank(a) - rank(b));
+            const virtSorted = snap.outputs.filter((x) => x.group === "virtual").sort((a, b) => rank(a) - rank(b));
+            snap = { ...snap, output_order: opOrderLock, outputs: [...physSorted, ...virtSorted] };
+          }
+        }
         const hash = JSON.stringify(snap) + `|stereo:${outputStereoView}|partner:${outputSelectedPartnerId}|conn:${isConnected}`;
         if (!force && hash === lastOutputsHash) return;
         lastOutputsHash = hash;
@@ -1606,7 +1786,7 @@
         const allActive = Boolean(snap.all_active);
         const list = Array.isArray(snap.outputs) ? snap.outputs : [];
         const phys = list.filter((x) => x.group !== "virtual");
-        const virt = list.filter((x) => x.group === "virtual" && x.online);
+        const virt = list.filter((x) => x.group === "virtual");
         const housePeers = phys.filter((x) => x.kind === "house");
         const onlinePeers = housePeers.filter((x) => x.online);
         const isFollower = Boolean(snap.is_follower);
@@ -1798,8 +1978,9 @@
         $("connText").textContent = s.conn_message || "Отключено";
         $("connectBtn").style.display = s.connected ? "none" : "inline-flex";
         $("disconnectBtn").style.display = s.connected ? "inline-flex" : "none";
+        const dspEngines = [s.aec_engine || "", s.vad_engine || "", s.wake_engine || ""].filter(Boolean).join(" · ");
         $("subtitle").textContent = s.node_name
-          ? `${s.node_name} · ${c.host}:${c.port}`
+          ? `${s.node_name} · ${c.host}:${c.port}` + (dspEngines ? ` · ${dspEngines}` : "")
           : (c.has_token ? `${c.host}:${c.port}` : "Не настроено — откройте «Настройки» → «Подключение»");
 
         const gp = $("gatePill");
@@ -1840,6 +2021,8 @@
           ? '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>'
           : '<polygon points="8,5 19,12 8,19"/>';
         $("triggerBtn").classList.toggle("active-dialog", Boolean(s.dialog_state));
+        $("triggerBtn").title = s.dialog_state ? "Остановить Джарвиса" : "Активировать Джарвиса";
+        $("brainJarStage").title = s.dialog_state ? "Нажмите, чтобы остановить Джарвиса" : "Нажмите, чтобы активировать Джарвиса";
         $("pauseBtn").classList.toggle("active-playing", Boolean(s.music_playing));
         $("pauseIcon").innerHTML = s.music_playing
           ? '<rect x="6.5" y="5" width="4" height="14" rx="1.2"/><rect x="13.5" y="5" width="4" height="14" rx="1.2"/>'
@@ -1858,9 +2041,19 @@
           bar.style.height = `${Math.max(4, Math.min(22, Math.round(4 + lvl * 18 * wgt * jitter)))}px`;
         });
 
+        $("quickMicLbl").textContent = micMuted ? "Микрофон: ВЫКЛ" : "Микрофон: ВКЛ";
+        $("quickMicBtn").classList.toggle("danger", micMuted);
+        $("quickMicBtn").classList.toggle("active", !micMuted);
+        $("quickMicIcon").innerHTML = micMuted
+          ? '<line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12M5 11a7 7 0 0 0 11.2 5.6M15 9.34V5a3 3 0 0 0-5.68-1.33M9 9v3a3 3 0 0 0 5.12 2.12M12 19v3M8 22h8"/>'
+          : '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>';
         $("wwToggleBtn").textContent = `WakeWord: ${w.enabled ? "ВКЛ" : "ВЫКЛ"}`;
         $("wwToggleBtn").classList.toggle("active", Boolean(w.enabled));
-        $("outputLabel").textContent = (s.outputs && s.outputs.active_label) || "Колонка";
+        const outLabel = (s.outputs && s.outputs.active_label) || "Колонка";
+        const outIds = (s.outputs && Array.isArray(s.outputs.active_ids)) ? s.outputs.active_ids : [];
+        const hasNonLocalOut = outIds.length > 1 || outIds.some((id) => id && id !== "station") || Boolean(s.outputs && s.outputs.stereo_side && s.outputs.stereo_side !== "off");
+        $("outputLabel").textContent = outLabel;
+        $("outputPickerBtn").classList.toggle("active", hasNonLocalOut);
         $("tokenHint").textContent = c.has_token ? `(сохранён …${c.token_hint})` : "(не задан)";
         document.querySelectorAll(".route-btn").forEach((b) => b.classList.toggle("active", b.dataset.route === (c.reply_target || "self")));
 
@@ -1940,8 +2133,63 @@
       $("connectBtn").addEventListener("click", () => api("/api/action/connect", "POST"));
       $("disconnectBtn").addEventListener("click", () => api("/api/action/disconnect", "POST"));
       $("toggleWidgetBtn").addEventListener("click", () => api("/api/action/toggle_widget", "POST"));
+
+      // LAN physical speakers strip
+      let speakersPollTimer = null;
+      let lastSpeakersData = null;
+      let showSpeakerIconsPref = true;
+      function renderSpeakersStrip(data) {
+        if (data) lastSpeakersData = data;
+        else data = lastSpeakersData;
+        const box = $("speakersChipList");
+        const scanBtn = $("scanSpeakersBtn");
+        if (!box || !data) return;
+        scanBtn.classList.toggle("spinning", Boolean(data.scanning));
+        const list = Array.isArray(data.speakers) ? data.speakers : [];
+        box.innerHTML = "";
+        if (!list.length) {
+          box.innerHTML = `<span class="hint" style="font-size:12px">${data.scanning ? "Сканирую сеть (:8080)…" : "Колонки не найдены — нажмите «Обновить»"}</span>`;
+          return;
+        }
+        for (const sp of list) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "spk-chip" + (sp.online ? " online" : " offline") + (sp.is_current ? " current" : "");
+          const titleParts = [`Открыть веб-панель ${sp.url}`];
+          if (sp.version) titleParts.push(`v${sp.version}`);
+          if (sp.model && OP_MODEL_LABELS[sp.model]) titleParts.push(OP_MODEL_LABELS[sp.model]);
+          if (!sp.online) titleParts.push("не в сети");
+          btn.title = titleParts.join(" · ");
+          const label = sp.name || sp.ip;
+          const icHtml = showSpeakerIconsPref ? `<span class="spk-ic">${outputIconSvg({ kind: "station", model: sp.model || "" })}</span>` : "";
+          btn.innerHTML = `<span class="dot"></span>${icHtml}<span>${escapeHtml(label)}</span>${sp.name ? `<span class="spk-ip">${escapeHtml(sp.ip)}</span>` : ""}${sp.is_current ? `<span class="spk-tag">мост</span>` : ""}`;
+          btn.addEventListener("click", () => api("/api/action/open_speaker_ui", "POST", { host: sp.ip, port: sp.port, name: label }));
+          box.appendChild(btn);
+        }
+      }
+      function escapeHtml(s) {
+        return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+      }
+      async function loadSpeakers() {
+        try {
+          const data = await api("/api/speakers");
+          renderSpeakersStrip(data);
+          if (data.scanning) {
+            clearTimeout(speakersPollTimer);
+            speakersPollTimer = setTimeout(loadSpeakers, 800);
+          }
+        } catch {}
+      }
+      $("scanSpeakersBtn").addEventListener("click", async () => {
+        const data = await api("/api/speakers/scan", "POST");
+        renderSpeakersStrip(data);
+        clearTimeout(speakersPollTimer);
+        speakersPollTimer = setTimeout(loadSpeakers, 800);
+      });
+      loadSpeakers();
       $("triggerBtn").addEventListener("click", () => api("/api/action/trigger", "POST"));
       $("micBtn").addEventListener("click", () => api("/api/action/toggle_mic_mute", "POST"));
+      $("quickMicBtn").addEventListener("click", () => api("/api/action/toggle_mic_mute", "POST"));
       $("wwToggleBtn").addEventListener("click", () => api("/api/action/toggle_wakeword", "POST"));
       $("pauseBtn").addEventListener("click", () => api("/api/action/media", "POST", { action: "play_pause" }));
       $("playPauseBtn").addEventListener("click", () => api("/api/action/media", "POST", { action: "play_pause" }));
@@ -2344,7 +2592,19 @@
       });
       $("duckLevel").addEventListener("input", (e) => $("duckVal").textContent = `${e.target.value}%`);
       $("aecDelayMs").addEventListener("input", (e) => $("aecDelayVal").textContent = `${e.target.value} мс`);
+      $("showSpeakerIcons")?.addEventListener("change", (e) => {
+        showSpeakerIconsPref = Boolean(e.target.checked);
+        renderSpeakersStrip();
+        api("/api/config", "POST", { ui: { show_speaker_icons: showSpeakerIconsPref } });
+      });
       $("widgetOpacity").addEventListener("input", (e) => $("widgetOpacityVal").textContent = `${e.target.value}%`);
+      let zoomSaveTimer = null;
+      $("uiZoom").addEventListener("input", (e) => {
+        const val = Number(e.target.value);
+        $("uiZoomVal").textContent = `${val}%`;
+        clearTimeout(zoomSaveTimer);
+        zoomSaveTimer = setTimeout(() => api("/api/config", "POST", { ui: { zoom_percent: val } }), 120);
+      });
 
       const showMsg = (id, text, kind = "ok") => {
         const el = $(id);
@@ -2434,6 +2694,8 @@
             show_widget: $("widgetShow").checked,
             widget_always_on_top: $("widgetTop").checked,
             widget_opacity: Number($("widgetOpacity").value) / 100,
+            zoom_percent: Number($("uiZoom").value),
+            show_speaker_icons: $("showSpeakerIcons").checked,
           },
         });
         showMsg("audioMsg", "Сохранено.");
@@ -2444,6 +2706,99 @@
         const a = (st.config && st.config.audio) || {};
         await loadDevices(a.input_device, a.output_device);
         showMsg("audioMsg", "Список устройств обновлён.");
+      });
+
+      $("saveAecBtn")?.addEventListener("click", async () => {
+        await api("/api/config", "POST", {
+          audio: {
+            aec_enabled: $("aecEnabled").checked,
+            ns_enabled: $("nsEnabled").checked,
+            agc_enabled: $("agcEnabled").checked,
+            aec_delay_ms: Number($("aecDelayMs").value),
+          },
+        });
+        showMsg("aecMsg", "Настройки эхо- и шумоподавления применены.");
+      });
+
+      $("saveUiBtn")?.addEventListener("click", async () => {
+        await api("/api/config", "POST", {
+          ui: {
+            theme: $("uiTheme").value,
+            speaker_skin: $("uiSkin").value,
+            show_widget: $("widgetShow").checked,
+            widget_always_on_top: $("widgetTop").checked,
+            widget_opacity: Number($("widgetOpacity").value) / 100,
+            zoom_percent: Number($("uiZoom").value),
+            show_speaker_icons: $("showSpeakerIcons").checked,
+          },
+        });
+        showMsg("uiMsg", "Настройки вида и виджета применены.");
+      });
+
+      // Interactive press-to-record hotkey capture
+      function formatHotkeyEvent(e) {
+        const mods = [];
+        if (e.ctrlKey) mods.push("Ctrl");
+        if (e.altKey) mods.push("Alt");
+        if (e.shiftKey) mods.push("Shift");
+        if (e.metaKey) mods.push("Win");
+        const k = e.key;
+        if (["Control", "Alt", "Shift", "Meta"].includes(k)) return null;
+        let name = "";
+        if (e.code === "Space" || k === " ") name = "Space";
+        else if (e.code.startsWith("Key")) name = e.code.slice(3).toUpperCase();
+        else if (e.code.startsWith("Digit")) name = e.code.slice(5);
+        else if (/^F([1-9]|1[0-2])$/.test(k)) name = k;
+        else if (k === "ArrowLeft") name = "Left";
+        else if (k === "ArrowRight") name = "Right";
+        else if (k === "ArrowUp") name = "Up";
+        else if (k === "ArrowDown") name = "Down";
+        else if (k === "Enter") name = "Enter";
+        else if (k === "Tab") name = "Tab";
+        else if (k === "Insert") name = "Insert";
+        else if (k === "Delete") name = "Delete";
+        else if (k === "Home") name = "Home";
+        else if (k === "End") name = "End";
+        else if (k === "PageUp") name = "PgUp";
+        else if (k === "PageDown") name = "PgDn";
+        else if (k.length === 1) name = k.toUpperCase();
+        else name = k;
+        return [...mods, name].join("+");
+      }
+
+      document.querySelectorAll(".hk-input").forEach((inp) => {
+        let prev = "";
+        inp.addEventListener("focus", () => {
+          prev = inp.value;
+          inp.style.borderColor = "var(--accent)";
+          showMsg("hkMsg", "Нажмите нужную комбинацию клавиш… (Esc — отмена, Backspace — очистить)");
+        });
+        inp.addEventListener("blur", () => {
+          inp.style.borderColor = "";
+        });
+        inp.addEventListener("keydown", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.key === "Escape") {
+            inp.value = prev;
+            inp.blur();
+            showMsg("hkMsg", "Запись отменена.");
+            return;
+          }
+          if (e.key === "Backspace" || e.key === "Delete") {
+            inp.value = "";
+            prev = "";
+            showMsg("hkMsg", "Комбинация очищена. Нажмите «Применить».");
+            return;
+          }
+          const combo = formatHotkeyEvent(e);
+          if (combo) {
+            inp.value = combo;
+            prev = combo;
+            showMsg("hkMsg", `Записано: ${combo}. Нажмите «Применить».`);
+            inp.blur();
+          }
+        });
       });
 
       $("saveHotkeysBtn").addEventListener("click", async () => {
@@ -2463,6 +2818,11 @@
 
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
+          if (qDrag) {
+            e.preventDefault();
+            qCancelDrag();
+            return;
+          }
           if (opDrag) {
             e.preventDefault();
             opCancelDrag();
@@ -2559,13 +2919,248 @@
         }
       }
 
-      function renderTrackList(container, items, source, emptyText) {
-        const list = (items || []).map((x) => normItem(x, source)).filter((x) => x.id);
-        const sig = list.map((t) => `${t.source}:${t.id}:${t.art}`).join("|") + `|empty:${emptyText}`;
+      let qDrag = null, qGhost = null, qDragFrame = 0, qDragX = 0, qDragY = 0;
+      let qPendingState = null;
+      let qOrderLock = null, qOrderLockUntil = 0, qBusy = false;
+      let qStatusTimer = null;
+
+      function qTrackId(raw) {
+        return String(raw?.ID ?? raw?.id ?? "");
+      }
+
+      function showQueueStatus(text, kind = "") {
+        const el = $("plQueueStatus");
+        if (!el) return;
+        clearTimeout(qStatusTimer);
+        el.textContent = text || "";
+        el.className = "hint" + (kind ? " " + kind : "");
+        if (text) {
+          qStatusTimer = setTimeout(() => {
+            if (el.textContent === text) {
+              el.textContent = "";
+              el.className = "hint";
+            }
+          }, 3000);
+        }
+      }
+
+      function qApplyDragClasses() {
+        if (!qDrag) return;
+        const { list, index, to, step } = qDrag;
+        list.style.setProperty("--slot", `${to * step}px`);
+        Array.from(list.children).forEach((el, i) => {
+          el.classList.toggle("q-lifted", i === index);
+          el.classList.toggle("q-move-up", index < i && i <= to);
+          el.classList.toggle("q-move-down", to <= i && i < index);
+        });
+      }
+
+      function qUpdateDragTarget() {
+        cancelAnimationFrame(qDragFrame);
+        if (!qDrag) return;
+        const { scroll, list, grip, step, height, dy, startY, count } = qDrag;
+        if (!grip.isConnected) { qCancelDrag(); return; }
+        const box = list.getBoundingClientRect();
+        const top = Math.max(box.top, 0);
+        const bottom = Math.min(box.bottom, window.innerHeight);
+        const speed = Math.abs(qDragY - startY) < 4 ? 0 :
+          Math.min(12, Math.max(0, (qDragY - bottom + 42) / 3)) -
+          Math.min(12, Math.max(0, (top + 42 - qDragY) / 3));
+        if (speed && scroll && qDragX >= box.left && qDragX <= box.right) {
+          const prev = scroll.scrollTop;
+          scroll.scrollTop += speed;
+          if (prev !== scroll.scrollTop) qDragFrame = requestAnimationFrame(qUpdateDragTarget);
+        }
+        const center = qDragY - dy + height / 2;
+        const offset = center - box.top + list.scrollTop - height / 2;
+        const to = Math.max(0, Math.min(count - 1, Math.round(offset / step)));
+        if (to !== qDrag.to) {
+          qDrag.to = to;
+          qApplyDragClasses();
+        }
+      }
+
+      function qDragOver(event) {
+        if (!qDrag || qDrag.pointer !== event.pointerId) return;
+        qDragX = event.clientX;
+        qDragY = event.clientY;
+        if (qGhost) {
+          qGhost.style.transform = `translate3d(${qDragX - qDrag.dx}px,${qDragY - qDrag.dy}px,0) scale(.96)`;
+        }
+        qUpdateDragTarget();
+      }
+
+      function qCancelDrag() {
+        if (!qDrag) return;
+        const { grip, list, pointer } = qDrag;
+        qDrag = null;
+        cancelAnimationFrame(qDragFrame);
+        list.classList.remove("q-sorting");
+        list.style.removeProperty("--q-step");
+        list.style.removeProperty("--q-h");
+        list.style.removeProperty("--slot");
+        Array.from(list.children).forEach((el) => {
+          el.classList.remove("q-lifted", "q-move-up", "q-move-down");
+        });
+        if (qGhost) { qGhost.remove(); qGhost = null; }
+        if (grip && grip.hasPointerCapture && grip.hasPointerCapture(pointer)) {
+          grip.releasePointerCapture(pointer);
+        }
+        if (qPendingState) {
+          const st = qPendingState;
+          qPendingState = null;
+          applyPlayerState(st);
+        }
+      }
+
+      async function qCommitMove(index, to, source, tracks) {
+        if (qBusy || index === to || !tracks[index] || !tracks[to]) return;
+        const before = playerState;
+        const expected = qTrackId(tracks[index]);
+        const target = qTrackId(tracks[to]);
+        if (!before?.can_reorder || before.source !== source ||
+            qTrackId(before.next?.[index]) !== expected || qTrackId(before.next?.[to]) !== target) {
+          showQueueStatus("Очередь уже изменилась. Выберите трек ещё раз.", "err");
+          void pollPlayer();
+          return;
+        }
+        const nextCopy = before.next.slice();
+        nextCopy.splice(to, 0, ...nextCopy.splice(index, 1));
+        const pending = { ...before, next: nextCopy };
+        qOrderLock = nextCopy.map(qTrackId);
+        qOrderLockUntil = Date.now() + 1800;
+        playerState = pending;
+        renderTrackList($("plQueueList"), pending.next, pending.source, "Очередь пуста.", {
+          queue: true,
+          reorderable: Boolean(pending.can_reorder),
+          queuedCount: Number(pending.queue || 0),
+          radio: Boolean(pending.radio),
+          wave: Boolean(pending.wave),
+        });
+
+        qBusy = true;
+        try {
+          const res = await api("/api/player/action", "POST", {
+            action: "queue_move",
+            source,
+            index,
+            to,
+            expected,
+            target,
+          });
+          if (!res.ok) {
+            qOrderLock = null;
+            if (playerState === pending) {
+              playerState = before;
+              renderTrackList($("plQueueList"), before.next, before.source, "Очередь пуста.", {
+                queue: true,
+                reorderable: Boolean(before.can_reorder),
+                queuedCount: Number(before.queue || 0),
+                radio: Boolean(before.radio),
+                wave: Boolean(before.wave),
+              });
+            }
+            showQueueStatus(res.error || "Не удалось переставить трек", "err");
+            void pollPlayer();
+            return;
+          }
+          if (res.data && typeof res.data === "object" && Array.isArray(res.data.next)) {
+            qOrderLock = null;
+            applyPlayerState(res.data);
+          }
+        } finally {
+          qBusy = false;
+        }
+      }
+
+      function qDropDrag(event) {
+        if (!qDrag || qDrag.pointer !== event.pointerId) return;
+        qDragOver(event);
+        const { index, to, source, tracks, rawIndices, grip, list, pointer } = qDrag;
+        qPendingState = null;
+        if (index !== to) {
+          // Tear down ghost/capture cleanly and commit optimistic reorder in the same frame.
+          qDrag = null;
+          cancelAnimationFrame(qDragFrame);
+          list.classList.remove("q-sorting");
+          list.style.removeProperty("--q-step");
+          list.style.removeProperty("--q-h");
+          list.style.removeProperty("--slot");
+          if (qGhost) { qGhost.remove(); qGhost = null; }
+          if (grip && grip.hasPointerCapture && grip.hasPointerCapture(pointer)) {
+            grip.releasePointerCapture(pointer);
+          }
+          const rawFrom = rawIndices ? rawIndices[index] : index;
+          const rawTo = rawIndices ? rawIndices[to] : to;
+          void qCommitMove(rawFrom, rawTo, source, tracks);
+        } else {
+          qCancelDrag();
+        }
+      }
+
+      function qBeginDrag(event, visIndex, source, tracks, rawIndices) {
+        const count = rawIndices ? rawIndices.length : tracks.length;
+        if (qBusy || !event.isPrimary || event.button !== 0 || qDrag || count < 2) return;
+        const grip = event.currentTarget;
+        const row = grip.closest(".track-row-wrap");
+        const list = row ? row.parentElement : null;
+        if (!row || !list) return;
+        const box = row.getBoundingClientRect();
+        const rows = list.children;
+        const step = rows.length >= 2
+          ? Math.max(box.height, rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top)
+          : box.height;
+        const scroll = list.scrollHeight > list.clientHeight ? list : document.scrollingElement;
+        grip.setPointerCapture(event.pointerId);
+        qGhost = row.cloneNode(true);
+        qGhost.inert = true;
+        qGhost.setAttribute("aria-hidden", "true");
+        qGhost.classList.remove("q-lifted", "q-move-up", "q-move-down");
+        qGhost.classList.add("q-row-floating");
+        qGhost.style.width = box.width + "px";
+        qGhost.style.transformOrigin = `${event.clientX - box.left}px ${event.clientY - box.top}px`;
+        document.body.appendChild(qGhost);
+        list.style.setProperty("--q-step", `${step}px`);
+        list.style.setProperty("--q-h", `${box.height}px`);
+        list.classList.add("q-sorting");
+        qDrag = {
+          pointer: event.pointerId,
+          index: visIndex,
+          to: visIndex,
+          count,
+          source,
+          tracks,
+          rawIndices,
+          grip,
+          list,
+          scroll,
+          step,
+          height: box.height,
+          startY: event.clientY,
+          dx: event.clientX - box.left,
+          dy: event.clientY - box.top,
+        };
+        qApplyDragClasses();
+        qDragOver(event);
+      }
+
+      window.addEventListener("blur", qCancelDrag);
+
+      function renderTrackList(container, items, source, emptyText, opts = {}) {
+        const isQueue = Boolean(opts.queue);
+        const reorderable = Boolean(isQueue && opts.reorderable);
+        const queuedCount = Number(opts.queuedCount || 0);
+        const rawList = Array.isArray(items) ? items : [];
+        const entries = rawList
+          .map((raw, rawIndex) => ({ raw, rawIndex, t: normItem(raw, source) }))
+          .filter((e) => e.t.id);
+        const canDrag = reorderable && entries.length > 1;
+        const sig = entries.map(({ t, rawIndex }) => `${rawIndex}:${t.source}:${t.id}:${t.art}`).join("|")
+          + `|q:${isQueue}|ro:${reorderable}|qc:${queuedCount}|empty:${emptyText}`;
         if (container.dataset.sig === sig) return;
         container.dataset.sig = sig;
         container.innerHTML = "";
-        if (!list.length) {
+        if (!entries.length) {
           container.innerHTML = `<div class="hint">${emptyText}</div>`;
           return;
         }
@@ -2575,10 +3170,10 @@
           fb.textContent = t.source === "radio" ? "📻" : t.source === "audiobookshelf" ? "🎧" : "🎵";
           return fb;
         };
-        for (const t of list) {
+        const buildPlayBtn = (t, rawIndex, withGrip) => {
           const row = document.createElement("button");
           row.type = "button";
-          row.className = "track-row";
+          row.className = "track-row" + (withGrip ? " with-grip" : "");
           const srcUrl = artFor(t, t.source) || (t.url && /\/pc\.mp3/i.test(t.url) ? "/icon.png" : "");
           if (srcUrl) {
             const img = document.createElement("img");
@@ -2597,7 +3192,12 @@
           nm.textContent = t.title;
           const sb = document.createElement("span");
           sb.className = "track-sub";
-          sb.textContent = t.author || t.source || "";
+          let subText = t.author || t.source || "";
+          if (isQueue && rawIndex >= queuedCount) {
+            const badge = opts.wave ? "Моя волна" : opts.radio ? "похожее" : "";
+            if (badge) subText = subText ? `${subText} · ${badge}` : badge;
+          }
+          sb.textContent = subText;
           meta.appendChild(nm);
           meta.appendChild(sb);
           row.appendChild(meta);
@@ -2608,17 +3208,90 @@
             row.appendChild(dr);
           }
           row.addEventListener("click", async () => {
+            if (qBusy) return;
+            const trackSrc = t.source && t.source !== "yandex" ? t.source : (source && source !== "yandex" ? source : "");
+            if (isQueue && (reorderable || source === "yandex-music")) {
+              const payload = { action: "queue_play", index: rawIndex, expected: t.id };
+              if (trackSrc) payload.source = trackSrc;
+              await api("/api/player/action", "POST", payload);
+              setTimeout(pollPlayer, 350);
+              return;
+            }
             await api("/api/player/action", "POST", {
               action: "id",
-              source: t.source || source || "youtube",
+              source: trackSrc || "youtube",
               query: t.id,
               title: t.title,
               author: t.author,
             });
             setTimeout(pollPlayer, 350);
           });
-          container.appendChild(row);
-        }
+          return row;
+        };
+
+        entries.forEach(({ t, rawIndex }, visIdx) => {
+          if (!isQueue) {
+            container.appendChild(buildPlayBtn(t, rawIndex, false));
+            return;
+          }
+          const wrap = document.createElement("div");
+          wrap.className = "track-row-wrap";
+          wrap.dataset.queueIndex = String(rawIndex);
+
+          if (canDrag) {
+            const grip = document.createElement("button");
+            grip.type = "button";
+            grip.className = "q-grip";
+            grip.setAttribute("aria-label", `Переместить «${t.title}»`);
+            grip.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+            grip.innerHTML = '<svg width="14" height="20" viewBox="0 0 16 22" fill="currentColor" aria-hidden="true">' +
+              [5, 11, 17].map((y) => `<circle cx="5" cy="${y}" r="1.6"/><circle cx="11" cy="${y}" r="1.6"/>`).join("") +
+              "</svg>";
+            grip.addEventListener("pointerdown", (e) => qBeginDrag(e, visIdx, source, rawList, entries.map((x) => x.rawIndex)));
+            grip.addEventListener("pointermove", qDragOver);
+            grip.addEventListener("pointerup", qDropDrag);
+            grip.addEventListener("lostpointercapture", qCancelDrag);
+            grip.addEventListener("pointercancel", qCancelDrag);
+            grip.addEventListener("keydown", (e) => {
+              if (qDrag || qBusy || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+              const targetVis = visIdx + (e.key === "ArrowUp" ? -1 : 1);
+              if (targetVis < 0 || targetVis >= entries.length) return;
+              const to = entries[targetVis].rawIndex;
+              e.preventDefault();
+              void qCommitMove(rawIndex, to, source, rawList);
+              container.children[targetVis]?.querySelector(".q-grip")?.focus();
+            });
+            wrap.appendChild(grip);
+          }
+
+          wrap.appendChild(buildPlayBtn(t, rawIndex, canDrag));
+
+          if (reorderable || rawIndex < queuedCount) {
+            const rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "q-rm";
+            rm.title = "Убрать из очереди";
+            rm.setAttribute("aria-label", `Убрать из очереди «${t.title}»`);
+            rm.textContent = "×";
+            rm.addEventListener("click", async () => {
+              if (qBusy) return;
+              const payload = { action: "unqueue", index: rawIndex, expected: t.id };
+              if (source && source !== "yandex") payload.source = source;
+              qBusy = true;
+              try {
+                const res = await api("/api/player/action", "POST", payload);
+                if (!res.ok) showQueueStatus(res.error || "Не удалось убрать трек", "err");
+                else if (res.data && Array.isArray(res.data.next)) applyPlayerState(res.data);
+                else setTimeout(pollPlayer, 250);
+              } finally {
+                qBusy = false;
+              }
+            });
+            wrap.appendChild(rm);
+          }
+
+          container.appendChild(wrap);
+        });
       }
 
       function updateSeekClock() {
@@ -2639,6 +3312,41 @@
       }
 
       function applyPlayerState(st) {
+        if (qDrag) {
+          const mismatch = st?.source !== qDrag.source || !st?.can_reorder ||
+            qDrag.tracks.some((t, i) => qTrackId(st.next?.[i]) !== qTrackId(t));
+          if (mismatch) {
+            qPendingState = st;
+            qCancelDrag();
+            return;
+          }
+          qPendingState = st;
+          return;
+        }
+        if (qOrderLock && Array.isArray(st?.next)) {
+          const incomingIds = st.next.map(qTrackId);
+          const sameOrder = incomingIds.length === qOrderLock.length &&
+            incomingIds.every((id, i) => id === qOrderLock[i]);
+          if (sameOrder || Date.now() >= qOrderLockUntil) {
+            qOrderLock = null;
+          } else {
+            const byId = new Map();
+            for (const item of st.next) {
+              const id = qTrackId(item);
+              if (!byId.has(id)) byId.set(id, []);
+              byId.get(id).push(item);
+            }
+            const sorted = [];
+            for (const id of qOrderLock) {
+              const bucket = byId.get(id);
+              if (bucket && bucket.length) sorted.push(bucket.shift());
+            }
+            for (const bucket of byId.values()) {
+              for (const item of bucket) sorted.push(item);
+            }
+            st = { ...st, next: sorted };
+          }
+        }
         playerState = st;
         playerAtMs = Date.now();
         const tr = normItem(st.track, st.source);
@@ -2675,7 +3383,13 @@
         $("npRadioBtn").classList.toggle("on", Boolean(st.radio));
 
         populateSourceSelects(st.sources, st.source);
-        renderTrackList($("plQueueList"), st.next, st.source, "Очередь пуста.");
+        renderTrackList($("plQueueList"), st.next, st.source, "Очередь пуста.", {
+          queue: true,
+          reorderable: Boolean(st.can_reorder),
+          queuedCount: Number(st.queue || 0),
+          radio: Boolean(st.radio),
+          wave: Boolean(st.wave),
+        });
         renderTrackList($("plHistoryList"), st.history, st.source, "История пуста.");
         updateSeekClock();
       }
@@ -2719,7 +3433,7 @@
         pollPlayer();
       });
       $("plRefreshBtn").addEventListener("click", pollPlayer);
-      $("plOutputsBtn").addEventListener("click", () => $("outputPickerBtn").click());
+      // Outputs picker lives in the top speakers strip across all views.
 
       $("npPlayBtn").addEventListener("click", async () => {
         if (!playerState || (!playerState.playing && !playerState.paused)) {

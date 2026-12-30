@@ -1,15 +1,17 @@
 # Local secrets & runtime config (NEVER commit tokens/passwords)
 config.json
 config.json.tmp
+speakers.json
 *.log
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# Build outputs
-build/
+# .NET / Visual Studio build outputs
+bin/
+obj/
 dist/
-*.egg-info/
+build/
+publish/
+WebView2Cache/
+*.user
+*.suo
+*.cache
+.vs/
