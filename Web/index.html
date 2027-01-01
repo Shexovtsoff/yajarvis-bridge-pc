@@ -788,6 +788,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7.5" r="1"/></svg>
         Вывод: <span id="outputLabel">Колонка</span>
       </button>
+      <span class="strip-sep" aria-hidden="true"></span>
+      <button id="pcStreamQuickBtn" class="spk-output-btn" type="button" title="Транслировать звук ПК на колонку через аудиомост">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M2,16.1A5,5 0,0 1,5.9 20M2,12.05A9,9 0,0 1,9.95 20M2,8V6a2,2 0,0 1,2 -2h16a2,2 0,0 1,2 2v12a2,2 0,0 1,-2 2h-6"/><circle cx="2" cy="20" r="1.1" fill="currentColor" stroke="none"/></svg>
+        <span id="pcStreamQuickLbl">Звук с ПК</span>
+      </button>
       <button id="scanSpeakersBtn" class="spk-scan-btn" type="button" title="Пересканировать локальную сеть (:8080)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="13" height="13"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><polyline points="21 3 21 8 16 8"/></svg>
         Обновить
@@ -1205,31 +1210,17 @@
 
       <div id="tab-stream" class="tab-pane">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px">
-          <b style="font-size:13.5px">Трансляция звука ПК → колонка (HTTP MP3)</b>
+          <b style="font-size:13.5px">Трансляция звука ПК → колонка (WebSocket PCM 48 кГц)</b>
           <span id="pcStreamPill" class="pill"><span class="dot"></span><span id="pcStreamState">Выключено</span></span>
         </div>
         <div class="stack">
-          <label class="field">Источник захвата (dshow / VB-Cable / Elgato Mix)<select id="pcStreamDev"></select></label>
-          <div class="grid-2" style="align-items:end">
-            <label class="field">Битрейт MP3
-              <select id="pcStreamBitrate">
-                <option value="128k">128 kbps (быстрее)</option>
-                <option value="192k" selected>192 kbps (баланс)</option>
-                <option value="256k">256 kbps</option>
-                <option value="320k">320 kbps</option>
-              </select>
-            </label>
-            <div style="display:flex;gap:8px">
-              <button id="pcStreamStartBtn" class="primary" type="button" style="flex:1">Запустить поток</button>
-              <button id="pcStreamStopBtn" class="danger" type="button" style="display:none;flex:1">Остановить</button>
-            </div>
-          </div>
+          <label class="field">Источник звука Windows (WASAPI Loopback / вход)<select id="pcStreamDev"></select></label>
           <div style="display:flex;gap:8px;align-items:center">
-            <input id="pcStreamUrl" type="text" readonly value="http://—:8776/pc.mp3">
-            <button id="pcStreamCopyBtn" type="button">Копировать</button>
+            <button id="pcStreamStartBtn" class="primary" type="button" style="flex:1">Начать трансляцию</button>
+            <button id="pcStreamStopBtn" class="danger" type="button" style="display:none;flex:1">Остановить</button>
           </div>
         </div>
-        <div id="pcStreamMsg" class="hint" style="margin-top:6px">Добавьте этот URL как станцию в <b>Плагины → Радио</b> на колонке (или откройте в VLC для проверки).</div>
+        <div id="pcStreamMsg" class="hint" style="margin-top:8px">Передача идёт по существующему WebSocket <code>audio-bridge</code> (стерео 48 кГц PCM, без ffmpeg и отдельного порта) и автоматически переключает плеер колонки на «Аудиомост». Включите галочку «Приём звука с клиентов» в настройках плагина «Аудиомост».</div>
       </div>
 
       <div id="tab-hotkeys" class="tab-pane">
@@ -2053,6 +2044,28 @@
           : '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>';
         $("wwToggleBtn").textContent = `WakeWord: ${w.enabled ? "ВКЛ" : "ВЫКЛ"}`;
         $("wwToggleBtn").classList.toggle("active", Boolean(w.enabled));
+        if (s.pc_stream && $("pcStreamQuickBtn")) {
+          const ps = s.pc_stream;
+          const running = Boolean(ps.running);
+          const allowed = Boolean(ps.allowed);
+          const btn = $("pcStreamQuickBtn");
+          btn.classList.toggle("active", running);
+          btn.classList.toggle("warn", !running && s.connected && !allowed);
+          btn.disabled = !running && (!s.connected || !allowed);
+          $("pcStreamQuickLbl").textContent = running
+            ? "В эфире: звук с ПК"
+            : (!s.connected ? "Звук с ПК" : (allowed ? "Звук с ПК" : "Звук с ПК (выкл)"));
+          btn.title = running
+            ? "Остановить трансляцию звука ПК на колонку"
+            : (!s.connected
+              ? "Сначала подключитесь к колонке"
+              : (allowed
+                ? "Транслировать системный звук ПК на колонку через аудиомост (48 кГц стерео PCM)"
+                : "Включите «Приём звука с клиентов» в настройках плагина «Аудиомост» на колонке"));
+          if ($("settingsModal").classList.contains("open") && $("tab-stream").classList.contains("active")) {
+            applyPcStreamStatus(ps);
+          }
+        }
         const outLabel = (s.outputs && s.outputs.active_label) || "Колонка";
         const outIds = (s.outputs && Array.isArray(s.outputs.active_ids)) ? s.outputs.active_ids : [];
         const hasNonLocalOut = outIds.length > 1 || outIds.some((id) => id && id !== "station") || Boolean(s.outputs && s.outputs.stereo_side && s.outputs.stereo_side !== "off");
@@ -3626,7 +3639,7 @@
         $("plLibGrid").style.display = "grid";
       });
 
-      // ================================================================== PC -> Speaker HTTP MP3 stream
+      // ================================================================== PC -> Speaker WebSocket PCM stream
       async function loadPcStreamInfo() {
         const [st, devs, auto] = await Promise.all([
           api("/api/pc-stream/status"),
@@ -3636,31 +3649,39 @@
         if (auto && typeof auto.enabled === "boolean") $("autostartChk").checked = auto.enabled;
         const sel = $("pcStreamDev");
         const prev = sel.value;
+        const list = (devs && Array.isArray(devs.devices)) ? devs.devices : [];
         sel.innerHTML = "";
-        for (const name of (devs.devices || [])) {
+        for (const item of list) {
           const opt = document.createElement("option");
-          opt.value = name;
-          opt.textContent = name;
+          opt.value = typeof item === "string" ? item : item.id;
+          opt.textContent = typeof item === "string" ? item : item.name;
           sel.appendChild(opt);
         }
-        if (st.device && (devs.devices || []).includes(st.device)) sel.value = st.device;
-        else if (prev && (devs.devices || []).includes(prev)) sel.value = prev;
-        else {
-          const pref = (devs.devices || []).find((d) => /cable|personal mix/i.test(d));
-          if (pref) sel.value = pref;
-        }
+        const ids = list.map((d) => typeof d === "string" ? d : d.id);
+        if (st && st.device && ids.includes(st.device)) sel.value = st.device;
+        else if (prev && ids.includes(prev)) sel.value = prev;
+        else if (ids.includes("loopback:default")) sel.value = "loopback:default";
         applyPcStreamStatus(st);
       }
 
       function applyPcStreamStatus(st) {
         if (!st) return;
-        $("pcStreamUrl").value = st.url || "";
         const pill = $("pcStreamPill");
-        pill.className = "pill" + (st.running ? " ok" : (st.error ? " err" : ""));
-        $("pcStreamState").textContent = st.running
-          ? `В эфире · ${st.clients || 0} кл. · ${Math.round((st.bytes_sent || 0) / 1024)} КБ`
-          : "Выключено";
+        if (st.running) {
+          pill.className = "pill ok";
+          $("pcStreamState").textContent = `В эфире · 48 кГц стерео · ${Math.round((st.bytes_sent || 0) / 1024)} КБ`;
+        } else if (st.connected && !st.allowed) {
+          pill.className = "pill warn";
+          $("pcStreamState").textContent = "Отключено в плагине";
+        } else if (st.error) {
+          pill.className = "pill err";
+          $("pcStreamState").textContent = "Ошибка";
+        } else {
+          pill.className = "pill";
+          $("pcStreamState").textContent = "Выключено";
+        }
         $("pcStreamStartBtn").style.display = st.running ? "none" : "inline-flex";
+        $("pcStreamStartBtn").disabled = !st.connected || !st.allowed;
         $("pcStreamStopBtn").style.display = st.running ? "inline-flex" : "none";
         if (st.error) showMsg("pcStreamMsg", st.error, "err");
       }
@@ -3688,7 +3709,7 @@
           if (info.restart_needed) {
             showMsg("panelNetMsg", `Сохранено ${info.configured_host}:${info.configured_port}. Сейчас работает ${info.bound_host}:${info.bound_port} — перезапустите приложение, чтобы применить.`, "");
           } else {
-            const extra = info.lan_ip ? ` (IP ПК в сети: ${info.lan_ip}, HTTP-поток: :${info.stream_port})` : "";
+            const extra = info.lan_ip ? ` (IP ПК в сети: ${info.lan_ip})` : "";
             showMsg("panelNetMsg", `Активный адрес: ${info.bound_host}:${info.bound_port}${extra}. Для доступа из сети укажите 0.0.0.0.`, "");
           }
         } catch {}
@@ -3704,15 +3725,22 @@
       });
 
       $("settingsBtn").addEventListener("click", () => { loadPcStreamInfo(); loadServerInfo(); });
+      if ($("pcStreamQuickBtn")) {
+        $("pcStreamQuickBtn").addEventListener("click", async () => {
+          const res = await api("/api/action/toggle_pc_stream", "POST", {});
+          if (res && !res.ok && res.error) {
+            showMsg("pcStreamMsg", res.error, "err");
+          }
+        });
+      }
       $("pcStreamStartBtn").addEventListener("click", async () => {
-        showMsg("pcStreamMsg", "Запускаю поток…", "");
+        showMsg("pcStreamMsg", "Запускаю трансляцию…", "");
         const res = await api("/api/pc-stream/start", "POST", {
           device: $("pcStreamDev").value,
-          bitrate: $("pcStreamBitrate").value,
         });
         if (res.ok) {
           applyPcStreamStatus(res.status);
-          showMsg("pcStreamMsg", `Поток запущен: ${res.status.url}`, "ok");
+          showMsg("pcStreamMsg", `В эфире: ${res.status.device_name || "звук ПК"} → колонка (48 кГц стерео PCM).`, "ok");
         } else {
           showMsg("pcStreamMsg", res.error || "Ошибка запуска", "err");
         }
@@ -3720,20 +3748,10 @@
       $("pcStreamStopBtn").addEventListener("click", async () => {
         const res = await api("/api/pc-stream/stop", "POST");
         applyPcStreamStatus(res.status);
-        showMsg("pcStreamMsg", "Поток остановлен.", "");
-      });
-      $("pcStreamCopyBtn").addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText($("pcStreamUrl").value);
-          showMsg("pcStreamMsg", "URL потока скопирован в буфер обмена.", "ok");
-        } catch {
-          $("pcStreamUrl").select();
-          document.execCommand("copy");
-          showMsg("pcStreamMsg", "URL потока скопирован.", "ok");
-        }
+        showMsg("pcStreamMsg", "Трансляция остановлена.", "");
       });
       setInterval(async () => {
-        if ($("settingsModal").classList.contains("open") && $("tab-audio").classList.contains("active")) {
+        if ($("settingsModal").classList.contains("open") && $("tab-stream").classList.contains("active")) {
           applyPcStreamStatus(await api("/api/pc-stream/status"));
         }
       }, 1500);

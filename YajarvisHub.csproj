@@ -11,7 +11,7 @@
     <Product>Yajarvis Hub</Product>
     <Title>Yajarvis Hub</Title>
     <RootNamespace>YajarvisHub</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <SatelliteResourceLanguages>en;ru</SatelliteResourceLanguages>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>

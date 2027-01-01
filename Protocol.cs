@@ -14,6 +14,7 @@ public static class Protocol
     public const byte KindMusic = 0x02;
     public const byte KindCue = 0x03;
     public const byte KindMic = 0x10;
+    public const byte KindMediaIn = 0x11;
     public const byte FlagTimestamped = 0x02;
 
     public static bool IsValidRate(ushort rate) =>
@@ -63,7 +64,7 @@ public static class Protocol
 
         long atUs = 0;
         int offset = HeaderLen;
-        if (kind != KindMic && (flags & FlagTimestamped) != 0)
+        if (kind != KindMic && kind != KindMediaIn && (flags & FlagTimestamped) != 0)
         {
             if (raw.Length <= TsHeaderLen) return null;
             atUs = BinaryPrimitives.ReadInt64LittleEndian(raw.Slice(8, 8));

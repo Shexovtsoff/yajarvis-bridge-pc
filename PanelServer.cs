@@ -11,7 +11,6 @@ public sealed class PanelServer : IDisposable
     private readonly BridgeEngine _engine;
     private readonly Action<string, JsonObject?> _onUiAction;
     private readonly Action? _onMediaChange;
-    private readonly PcAudioStreamer _pcStreamer = new(8776);
     private readonly HttpListener _listener = new();
     public SpeakerDiscovery Discovery { get; }
     private readonly CancellationTokenSource _cts = new();
@@ -95,15 +94,13 @@ public sealed class PanelServer : IDisposable
                 var cp = JsonUtil.AsInt(ui["panel_port"], 8775);
                 var lanIp = PcAudioStreamer.DetectLanIp();
                 var lanUrl = BoundHost is "0.0.0.0" or "::" ? $"http://{lanIp}:{BoundPort}" : (BoundHost == lanIp ? Url : "");
-                var st = _pcStreamer.Status();
                 await WriteJson(resp, new JsonObject
                 {
                     ["ok"] = true, ["bound_host"] = BoundHost, ["bound_port"] = BoundPort,
                     ["url"] = Url, ["lan_ip"] = lanIp, ["lan_url"] = lanUrl,
                     ["configured_host"] = ch, ["configured_port"] = cp,
                     ["restart_needed"] = ch != BoundHost || cp != BoundPort,
-                    ["stream_port"] = JsonUtil.AsInt(st["port"], 8776),
-                    ["stream_url"] = st["url"]?.ToString() ?? $"http://{lanIp}:8776/pc.mp3",
+                    ["pc_stream_ws"] = true,
                     ["runtime"] = "win32-csharp-net11-webview2"
                 });
                 return;
@@ -153,6 +150,17 @@ public sealed class PanelServer : IDisposable
                         break;
                     case "get_outputs": _engine.RefreshOutputs(); break;
                     case "set_output": _engine.SetOutput(b); break;
+                    case "toggle_pc_stream":
+                        var curRes = _engine.PcStream.IsRunning
+                            ? _engine.StopPcStream(true)
+                            : _engine.StartPcStream(b["device"]?.ToString());
+                        if (curRes["ok"]?.GetValue<bool>() != true)
+                        {
+                            resp.StatusCode = 400;
+                            await WriteJson(resp, curRes);
+                            return;
+                        }
+                        break;
                     case "toggle_widget": _onUiAction("toggle_widget", null); break;
                     case "show_widget": _onUiAction("show_widget", null); break;
                     case "open_speaker_ui": _onUiAction("open_speaker_ui", b); break;
@@ -269,30 +277,25 @@ public sealed class PanelServer : IDisposable
             }
             if (method == "GET" && path == "/api/pc-stream/status")
             {
-                await WriteJson(resp, _pcStreamer.Status());
+                await WriteJson(resp, _engine.PcStreamStatus());
                 return;
             }
             if (method == "GET" && path == "/api/pc-stream/devices")
             {
-                var devs = await Task.Run(PcAudioStreamer.ListDshowAudioDevices);
-                var arr = new JsonArray();
-                foreach (var d in devs) arr.Add(d);
-                await WriteJson(resp, new JsonObject { ["devices"] = arr });
+                var devs = await Task.Run(PcAudioStreamer.ListDevices);
+                await WriteJson(resp, new JsonObject { ["devices"] = devs });
                 return;
             }
             if (method == "POST" && path == "/api/pc-stream/start")
             {
                 var b = await ReadJsonBody(req);
-                var res = await Task.Run(() => _pcStreamer.Start(b["device"]?.ToString(), b["bitrate"]?.ToString()));
-                if (res["ok"]?.GetValue<bool>() == true)
-                    _engine.Log("info", $"HTTP-поток ПК запущен: {res["status"]?["url"]} ({res["status"]?["device"]})");
+                var res = await Task.Run(() => _engine.StartPcStream(b["device"]?.ToString()));
                 await WriteJson(resp, res);
                 return;
             }
             if (method == "POST" && path == "/api/pc-stream/stop")
             {
-                var res = await Task.Run(_pcStreamer.Stop);
-                _engine.Log("info", "HTTP-поток ПК остановлен");
+                var res = await Task.Run(() => _engine.StopPcStream(true));
                 await WriteJson(resp, res);
                 return;
             }
@@ -349,7 +352,6 @@ public sealed class PanelServer : IDisposable
 
     public void Dispose()
     {
-        try { _pcStreamer.Dispose(); } catch { }
         _cts.Cancel();
         try { _listener.Stop(); _listener.Close(); } catch { }
         _cts.Dispose();

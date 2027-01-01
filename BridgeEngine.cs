@@ -11,6 +11,7 @@ public sealed class BridgeEngine : IDisposable
     public ConfigStore Config { get; }
     public AudioEngine Audio { get; }
     public SpeakerApiClient SpeakerApi { get; }
+    public PcAudioStreamer PcStream { get; }
 
     private readonly object _logLock = new();
     private readonly LinkedList<JsonObject> _logs = new();
@@ -19,6 +20,7 @@ public sealed class BridgeEngine : IDisposable
     private readonly SemaphoreSlim _reconnectSignal = new(0, 1);
     private readonly Channel<string> _cmdTx = Channel.CreateUnbounded<string>();
     private readonly Channel<byte[]> _micTx = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(48) { FullMode = BoundedChannelFullMode.DropOldest });
+    private readonly Channel<byte[]> _mediaTx = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(32) { FullMode = BoundedChannelFullMode.DropOldest });
     private readonly Stopwatch _sw = Stopwatch.StartNew();
 
     private volatile bool _wantConnect;
@@ -40,6 +42,11 @@ public sealed class BridgeEngine : IDisposable
     private string _pendingTriggerRoute = "self";
     private int _pendingTriggerSeq;
     private bool _musicPlaying;
+    private bool _allowMediaIn;
+    private bool _mediaInActive;
+    private string _mediaInNodeId = "";
+    private string _mediaInByName = "";
+    private ushort _mediaSeq;
     private string _rxStreamLabel = "";
     private string _rxFormat = "";
     private bool _manualMic;
@@ -65,6 +72,7 @@ public sealed class BridgeEngine : IDisposable
         SpeakerApi = new SpeakerApiClient(config);
         _wantConnect = config.Get()["connection"]?["auto_connect"]?.GetValue<bool>() ?? true;
         Audio = new AudioEngine(config, pcm => _micTx.Writer.TryWrite(pcm), OnWakeDetected, Log);
+        PcStream = new PcAudioStreamer(pcm => _mediaTx.Writer.TryWrite(pcm), Log);
     }
 
     private void OnWakeDetected(float prob)
@@ -161,9 +169,70 @@ public sealed class BridgeEngine : IDisposable
                 ["clock_rtt_ms"] = Math.Round(_clockRttMs, 1),
                 ["error_text"] = _errorText,
                 ["outputs"] = _outputs?.DeepClone(),
+                ["pc_stream"] = BuildPcStreamStatusLocked(),
                 ["config"] = cfg
             };
         }
+    }
+
+    private JsonObject BuildPcStreamStatusLocked()
+    {
+        var st = PcStream.Status();
+        st["allowed"] = _allowMediaIn;
+        st["connected"] = _connected;
+        st["server_active"] = _mediaInActive;
+        st["server_by_name"] = _mediaInByName;
+        return st;
+    }
+
+    public JsonObject PcStreamStatus()
+    {
+        lock (_stateLock) return BuildPcStreamStatusLocked();
+    }
+
+    public JsonObject StartPcStream(string? deviceId = null)
+    {
+        string nodeName;
+        lock (_stateLock)
+        {
+            if (!_connected)
+                return new JsonObject { ["ok"] = false, ["error"] = "Сначала подключитесь к колонке" };
+            if (!_allowMediaIn)
+                return new JsonObject { ["ok"] = false, ["error"] = "Включите «Приём звука с клиентов» в настройках плагина «Аудиомост» на колонке" };
+            nodeName = string.IsNullOrEmpty(_nodeName) ? "ПК" : _nodeName;
+        }
+        var dev = string.IsNullOrWhiteSpace(deviceId)
+            ? (Config.Get()["pc_stream"]?["device"]?.ToString() ?? "loopback:default")
+            : deviceId.Trim();
+        Config.Update(new JsonObject { ["pc_stream"] = new JsonObject { ["device"] = dev } });
+        while (_mediaTx.Reader.TryRead(out _)) { }
+        var res = PcStream.Start(dev);
+        if (res["ok"]?.GetValue<bool>() == true)
+        {
+            SendJson(new JsonObject
+            {
+                ["type"] = "media_in_start",
+                ["title"] = $"Звук с «{nodeName}»",
+                ["artist"] = PcStream.DeviceName
+            });
+            res["status"] = PcStreamStatus();
+        }
+        return res;
+    }
+
+    public JsonObject StopPcStream(bool sendWs = true)
+    {
+        bool wasRunning = PcStream.IsRunning;
+        PcStream.Stop();
+        while (_mediaTx.Reader.TryRead(out _)) { }
+        if (sendWs && wasRunning)
+        {
+            bool conn;
+            lock (_stateLock) conn = _connected;
+            if (conn) SendJson(new JsonObject { ["type"] = "media_in_stop" });
+        }
+        if (wasRunning) Log("info", "Трансляция звука ПК остановлена");
+        return new JsonObject { ["ok"] = true, ["status"] = PcStreamStatus() };
     }
 
     public JsonObject ApplyConfigPatch(JsonObject patch)
@@ -655,6 +724,10 @@ public sealed class BridgeEngine : IDisposable
                 _dialogState = "";
                 _micStreaming = _manualMic;
                 _musicPlaying = false;
+                _allowMediaIn = false;
+                _mediaInActive = false;
+                _mediaInNodeId = "";
+                _mediaInByName = "";
                 _rxStreamLabel = "";
                 _clockSynced = false;
             }
@@ -769,7 +842,9 @@ public sealed class BridgeEngine : IDisposable
                         {
                             case Protocol.KindVoice: Audio.PushVoice(f.Rate, f.Channels, f.Pcm); break;
                             case Protocol.KindCue: Audio.PushCue(f.Rate, f.Channels, f.Pcm); break;
-                            case Protocol.KindMusic: Audio.PushMusic(f.Rate, f.Channels, f.Pcm); break;
+                            case Protocol.KindMusic:
+                                if (!PcStream.IsRunning) Audio.PushMusic(f.Rate, f.Channels, f.Pcm);
+                                break;
                         }
                     }
                 }
@@ -813,6 +888,18 @@ public sealed class BridgeEngine : IDisposable
             }
         }, tok);
 
+        var mediaTask = Task.Run(async () =>
+        {
+            await foreach (var pcm in _mediaTx.Reader.ReadAllAsync(tok))
+            {
+                if (ws.State != WebSocketState.Open) break;
+                if (!PcStream.IsRunning) continue;
+                var frame = Protocol.PackFrame(Protocol.KindMediaIn, 0, 2, PcAudioStreamer.OutRate, _mediaSeq++, pcm);
+                if (frame is not null)
+                    await SafeSendAsync(frame, WebSocketMessageType.Binary);
+            }
+        }, tok);
+
         var syncTask = Task.Run(async () =>
         {
             while (ws.State == WebSocketState.Open && !tok.IsCancellationRequested)
@@ -836,10 +923,16 @@ public sealed class BridgeEngine : IDisposable
             SignalReconnect(); // re-signal for outer loop if needed
         }, tok);
 
-        var done = await Task.WhenAny(recvTask, cmdTask, micTask, syncTask, watchTask);
+        var done = await Task.WhenAny(recvTask, cmdTask, micTask, mediaTask, syncTask, watchTask);
         if (done.IsFaulted && done.Exception is not null)
             Log("warn", $"WS поток завершился с ошибкой: {done.Exception.GetBaseException().Message}");
         sessCts.Cancel();
+        if (PcStream.IsRunning)
+        {
+            PcStream.Stop();
+            while (_mediaTx.Reader.TryRead(out _)) { }
+            Log("warn", "Трансляция звука ПК остановлена (потеряна связь с колонкой)");
+        }
         lock (_stateLock)
         {
             _pendingTrigger = false;
@@ -865,6 +958,8 @@ public sealed class BridgeEngine : IDisposable
                 var name = evt["name"]?.ToString() ?? "";
                 bool hBusy = evt["busy"]?.GetValue<bool>() ?? (evt["in_dialog"]?.GetValue<bool>() ?? false);
                 var hActiveId = evt["active_dialog_node"]?.ToString() ?? "";
+                bool hAllowMedia = evt["allow_media_in"]?.GetValue<bool>() == true;
+                var hMedia = evt["media_in"] as JsonObject;
                 lock (_stateLock)
                 {
                     _nodeId = id;
@@ -873,6 +968,10 @@ public sealed class BridgeEngine : IDisposable
                     _busy = hBusy;
                     _busyById = hActiveId;
                     _busyByName = "";
+                    _allowMediaIn = hAllowMedia || hMedia?["allowed"]?.GetValue<bool>() == true;
+                    _mediaInActive = hMedia?["active"]?.GetValue<bool>() == true;
+                    _mediaInNodeId = hMedia?["node_id"]?.ToString() ?? "";
+                    _mediaInByName = hMedia?["by_name"]?.ToString() ?? "";
                 }
                 if (evt["outputs"] is JsonObject o) MergeOutputsEvent(o);
                 if (!string.IsNullOrEmpty(name))
@@ -959,6 +1058,29 @@ public sealed class BridgeEngine : IDisposable
                 lock (_stateLock) _musicPlaying = evt["playing"]?.GetValue<bool>() == true;
                 Log("info", _musicPlaying ? "Музыка: играет" : "Музыка: пауза");
                 break;
+            case "media_in":
+                bool miAllowed = evt["allowed"]?.GetValue<bool>() == true;
+                bool miActive = evt["active"]?.GetValue<bool>() == true;
+                var miNode = evt["node_id"]?.ToString() ?? "";
+                var miName = evt["by_name"]?.ToString() ?? "";
+                lock (_stateLock)
+                {
+                    _allowMediaIn = miAllowed;
+                    _mediaInActive = miActive;
+                    _mediaInNodeId = miNode;
+                    _mediaInByName = miName;
+                }
+                if (!miAllowed && PcStream.IsRunning)
+                    StopPcStream(sendWs: false);
+                break;
+            case "media_in_control":
+                var miAction = evt["action"]?.ToString() ?? "";
+                if (miAction is "stop" or "pause" && PcStream.IsRunning)
+                {
+                    StopPcStream(sendWs: false);
+                    Log("info", "Трансляция звука ПК остановлена с колонки");
+                }
+                break;
             case "stream_start":
                 var sname = evt["stream"]?.ToString() ?? "";
                 var label = sname switch { "voice" => "Голос", "music" => "Музыка", "cue" => "Сигнал", _ => sname };
@@ -1033,6 +1155,7 @@ public sealed class BridgeEngine : IDisposable
         _cts.Cancel();
         SignalReconnect();
         try { _wsTask?.Wait(1000); } catch { }
+        PcStream.Dispose();
         Audio.Dispose();
         _cts.Dispose();
     }

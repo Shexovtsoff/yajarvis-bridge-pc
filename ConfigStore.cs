@@ -108,6 +108,10 @@ public sealed class ConfigStore
             ["theme"] = "jarvis",
             ["speaker_skin"] = "classic",
             ["show_speaker_icons"] = true
+        },
+        ["pc_stream"] = new JsonObject
+        {
+            ["device"] = "loopback:default"
         }
     };
 

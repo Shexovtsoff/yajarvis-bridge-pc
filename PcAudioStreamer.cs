@@ -1,35 +1,78 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
+using NAudio.CoreAudioApi;
+using NAudio.MediaFoundation;
+using NAudio.Wave;
 
 namespace YajarvisHub;
 
 /// <summary>
-/// Live HTTP MP3 streamer PC -> Speaker (exact port of Python `app/pc_stream.py`).
-/// Captures audio via `ffmpeg -f dshow` and serves `GET /pc.mp3` on `0.0.0.0:8776`
-/// using TcpListener (works without Administrator URLACL permissions!).
+/// Нативный захват системного звука Windows (WASAPI Loopback) или входа (WASAPI Capture)
+/// с передискретизацией в стерео 48 кГц s16le (чанки 20 мс = 3840 байт) для передачи
+/// по существующему WebSocket `audio-bridge` (`KIND_MEDIA_IN = 0x11`).
 /// </summary>
 public sealed class PcAudioStreamer : IDisposable
 {
-    public int Port { get; }
+    public const int OutRate = 48000;
+    public const int OutChannels = 2;
+    public const int FrameSamples = 960; // 20 мс @ 48 кГц
+    public const int FrameBytes = FrameSamples * OutChannels * 2; // 3840 байт
+
+    private static readonly byte[] SilenceFrame = new byte[FrameBytes];
+
+    private readonly Action<byte[]> _onPcm48k;
+    private readonly Action<string, string> _log;
     private readonly object _lock = new();
+
     private bool _running;
-    private string _device = "";
-    private string _bitrate = "192k";
+    private string _deviceId = "loopback:default";
+    private string _deviceName = "Системный звук (по умолчанию)";
     private string _error = "";
     private DateTime _startedAt = DateTime.MinValue;
+    private long _lastDataTicks;
+    private long _framesSent;
     private long _bytesSent;
-    private Process? _proc;
-    private TcpListener? _listener;
-    private CancellationTokenSource? _cts;
-    private readonly List<System.Threading.Channels.Channel<byte[]>> _clients = new();
-    private readonly Queue<byte[]> _recent = new();
-    private const int MaxRecent = 12;
+    private float _txLevel;
 
-    public PcAudioStreamer(int port = 8776) => Port = port;
+    private IWaveIn? _capture;
+    private MMDevice? _mmDevice;
+    private CancellationTokenSource? _keepaliveCts;
+
+    // Состояние конвертера / ресэмплера (используется строго под _lock)
+    private int _srcRate = OutRate;
+    private int _srcChannels = OutChannels;
+    private int _srcBits = 32;
+    private bool _srcIsFloat = true;
+    private readonly List<float> _inL = new(4096);
+    private readonly List<float> _inR = new(4096);
+    private double _srcPos;
+    private float _lastL;
+    private float _lastR;
+    private bool _havePrev;
+    private readonly byte[] _outBuf = new byte[FrameBytes];
+    private int _outPos;
+
+    public PcAudioStreamer(Action<byte[]> onPcm48k, Action<string, string> log)
+    {
+        _onPcm48k = onPcm48k;
+        _log = log;
+    }
+
+    public bool IsRunning
+    {
+        get { lock (_lock) return _running; }
+    }
+
+    public string DeviceName
+    {
+        get { lock (_lock) return _deviceName; }
+    }
+
+    public float TxLevel
+    {
+        get { lock (_lock) return _txLevel; }
+    }
 
     public static string DetectLanIp()
     {
@@ -56,62 +99,51 @@ public sealed class PcAudioStreamer : IDisposable
         return "127.0.0.1";
     }
 
-    public static string? FindFfmpeg()
+    public static JsonArray ListDevices()
     {
-        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
-        foreach (var dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        var arr = new JsonArray
         {
-            try
+            new JsonObject
             {
-                var candidate = Path.Combine(dir.Trim(), "ffmpeg.exe");
-                if (File.Exists(candidate)) return candidate;
+                ["id"] = "loopback:default",
+                ["name"] = "Системный звук (по умолчанию)",
+                ["kind"] = "loopback",
+                ["default"] = true
             }
-            catch { }
-        }
-        return null;
-    }
-
-    public static List<string> ListDshowAudioDevices()
-    {
-        var devices = new List<string>();
-        var ffmpeg = FindFfmpeg();
-        if (ffmpeg is null) return devices;
+        };
         try
         {
-            var psi = new ProcessStartInfo
+            using var enumerator = new MMDeviceEnumerator();
+            foreach (var dev in enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active))
             {
-                FileName = ffmpeg,
-                Arguments = "-hide_banner -f dshow -list_devices true -i dummy",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8,
-                CreateNoWindow = true
-            };
-            using var p = Process.Start(psi);
-            if (p is null) return devices;
-            var err = p.StandardError.ReadToEnd();
-            var outTxt = p.StandardOutput.ReadToEnd();
-            p.WaitForExit(6000);
-            var combined = string.IsNullOrEmpty(err) ? outTxt : err;
-            foreach (var line in combined.Split('\n'))
-            {
-                if (!line.Contains("(audio)", StringComparison.OrdinalIgnoreCase)) continue;
-                var m = Regex.Match(line, "\"([^\"]+)\"");
-                if (m.Success)
+                using (dev)
                 {
-                    var name = m.Groups[1].Value.Trim();
-                    if (!string.IsNullOrEmpty(name) && !devices.Contains(name))
-                        devices.Add(name);
+                    arr.Add(new JsonObject
+                    {
+                        ["id"] = $"loopback:{dev.ID}",
+                        ["name"] = $"Вывод: {dev.FriendlyName}",
+                        ["kind"] = "loopback",
+                        ["default"] = false
+                    });
+                }
+            }
+            foreach (var dev in enumerator.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
+            {
+                using (dev)
+                {
+                    arr.Add(new JsonObject
+                    {
+                        ["id"] = $"capture:{dev.ID}",
+                        ["name"] = $"Вход: {dev.FriendlyName}",
+                        ["kind"] = "capture",
+                        ["default"] = false
+                    });
                 }
             }
         }
         catch { }
-        return devices;
+        return arr;
     }
-
-    public string StreamUrl => $"http://{DetectLanIp()}:{Port}/pc.mp3";
 
     public JsonObject Status()
     {
@@ -120,257 +152,326 @@ public sealed class PcAudioStreamer : IDisposable
             return new JsonObject
             {
                 ["running"] = _running,
-                ["url"] = StreamUrl,
-                ["port"] = Port,
-                ["device"] = _device,
-                ["bitrate"] = _bitrate,
-                ["clients"] = _clients.Count,
+                ["device"] = _deviceId,
+                ["device_name"] = _deviceName,
+                ["format"] = "48 кГц · стерео PCM",
+                ["frames_sent"] = _framesSent,
                 ["bytes_sent"] = _bytesSent,
                 ["uptime_s"] = _running ? (int)(DateTime.UtcNow - _startedAt).TotalSeconds : 0,
-                ["ffmpeg_ok"] = FindFfmpeg() is not null,
+                ["level"] = Math.Round(_running ? _txLevel : 0f, 3),
                 ["error"] = _error
             };
         }
     }
 
-    public JsonObject Start(string? device, string? bitrate)
+    public JsonObject Start(string? deviceId)
     {
-        var ffmpeg = FindFfmpeg();
-        if (ffmpeg is null)
-        {
-            lock (_lock) _error = "ffmpeg не найден в PATH";
-            return new JsonObject { ["ok"] = false, ["error"] = "ffmpeg не найден в PATH" };
-        }
-
-        var dev = (device ?? "").Trim();
-        if (string.IsNullOrEmpty(dev))
-        {
-            var devs = ListDshowAudioDevices();
-            var pref = devs.FirstOrDefault(d =>
-                d.Contains("cable", StringComparison.OrdinalIgnoreCase) ||
-                d.Contains("personal mix", StringComparison.OrdinalIgnoreCase));
-            dev = pref ?? devs.FirstOrDefault() ?? "";
-        }
-        if (string.IsNullOrEmpty(dev))
-        {
-            lock (_lock) _error = "Не найдено ни одного аудиоустройства захвата";
-            return new JsonObject { ["ok"] = false, ["error"] = "Не найдено ни одного аудиоустройства захвата" };
-        }
-
         Stop();
 
-        var br = bitrate is "128k" or "192k" or "256k" or "320k" ? bitrate : "192k";
-        var psi = new ProcessStartInfo
-        {
-            FileName = ffmpeg,
-            Arguments = $"-hide_banner -loglevel warning -fflags +nobuffer -f dshow -audio_buffer_size 40 -i \"audio={dev}\" -vn -ac 2 -ar 44100 -c:a libmp3lame -b:a {br} -flush_packets 1 -f mp3 pipe:1",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
+        var want = string.IsNullOrWhiteSpace(deviceId) ? "loopback:default" : deviceId.Trim();
+        MMDevice? mm = null;
+        IWaveIn? cap = null;
+        string friendly = "Системный звук (по умолчанию)";
 
-        Process proc;
         try
         {
-            proc = Process.Start(psi) ?? throw new InvalidOperationException("Process.Start returned null");
+            using var enumerator = new MMDeviceEnumerator();
+            if (want == "loopback:default")
+            {
+                mm = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                friendly = $"Системный звук ({mm.FriendlyName})";
+                cap = new WasapiLoopbackCapture(mm);
+            }
+            else if (want.StartsWith("loopback:", StringComparison.OrdinalIgnoreCase))
+            {
+                var id = want["loopback:".Length..];
+                mm = enumerator.GetDevice(id);
+                friendly = mm.FriendlyName;
+                cap = new WasapiLoopbackCapture(mm);
+            }
+            else if (want.StartsWith("capture:", StringComparison.OrdinalIgnoreCase))
+            {
+                var id = want["capture:".Length..];
+                mm = enumerator.GetDevice(id);
+                friendly = mm.FriendlyName;
+                cap = new WasapiCapture(mm);
+            }
+            else
+            {
+                mm = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                friendly = $"Системный звук ({mm.FriendlyName})";
+                want = "loopback:default";
+                cap = new WasapiLoopbackCapture(mm);
+            }
+
+            var wf = cap.WaveFormat;
+            bool isFloat = IsFloatFormat(wf);
+            int bits = wf.BitsPerSample;
+            if ((!isFloat && bits is not (16 or 24 or 32)) || (isFloat && bits != 32))
+            {
+                throw new NotSupportedException($"Неподдерживаемый формат WASAPI: {wf.Encoding}, {bits} бит, {wf.SampleRate} Гц");
+            }
+
+            var cts = new CancellationTokenSource();
+            lock (_lock)
+            {
+                _mmDevice = mm;
+                _capture = cap;
+                _keepaliveCts = cts;
+                _deviceId = want;
+                _deviceName = friendly;
+                _srcRate = wf.SampleRate;
+                _srcChannels = Math.Max(1, wf.Channels);
+                _srcBits = bits;
+                _srcIsFloat = isFloat;
+                _inL.Clear();
+                _inR.Clear();
+                _srcPos = 0;
+                _lastL = 0;
+                _lastR = 0;
+                _havePrev = false;
+                _outPos = 0;
+                _framesSent = 0;
+                _bytesSent = 0;
+                _txLevel = 0;
+                _error = "";
+                _startedAt = DateTime.UtcNow;
+                _lastDataTicks = Environment.TickCount64;
+                _running = true;
+            }
+
+            cap.DataAvailable += OnDataAvailable;
+            cap.RecordingStopped += OnRecordingStopped;
+            cap.StartRecording();
+            _ = Task.Run(() => KeepaliveLoopAsync(cts.Token));
+            _log("info", $"Захват звука ПК запущен: {friendly} ({wf.SampleRate} Гц/{wf.Channels} кан. → 48 кГц стерео PCM)");
+            return new JsonObject { ["ok"] = true, ["status"] = Status() };
         }
         catch (Exception ex)
         {
-            var msg = $"Не удалось запустить ffmpeg: {ex.Message}";
-            lock (_lock) _error = msg;
+            try { cap?.Dispose(); } catch { }
+            try { mm?.Dispose(); } catch { }
+            var msg = $"Не удалось запустить захват звука: {ex.Message}";
+            lock (_lock)
+            {
+                _running = false;
+                _error = msg;
+                _capture = null;
+                _mmDevice = null;
+            }
+            _log("err", msg);
             return new JsonObject { ["ok"] = false, ["error"] = msg };
         }
+    }
 
-        TcpListener listener;
-        try
-        {
-            listener = new TcpListener(IPAddress.Any, Port);
-            listener.Start();
-        }
-        catch (Exception ex)
-        {
-            try { proc.Kill(true); } catch { }
-            var msg = $"Порт {Port} занят: {ex.Message}";
-            lock (_lock) _error = msg;
-            return new JsonObject { ["ok"] = false, ["error"] = msg };
-        }
+    private static readonly Guid SubTypeIeeeFloat = new("00000003-0000-0010-8000-00aa00389b71");
+    private static readonly Guid SubTypePcm = new("00000001-0000-0010-8000-00aa00389b71");
 
-        var cts = new CancellationTokenSource();
+    private static bool IsFloatFormat(WaveFormat wf)
+    {
+        if (wf.Encoding == WaveFormatEncoding.IeeeFloat) return true;
+        if (wf is WaveFormatExtensible ext)
+        {
+            if (ext.SubFormat == SubTypeIeeeFloat) return true;
+            if (ext.SubFormat == SubTypePcm) return false;
+        }
+        return false;
+    }
+
+    private void OnRecordingStopped(object? sender, StoppedEventArgs e)
+    {
+        if (e.Exception is not null)
+        {
+            var msg = $"Захват звука остановлен: {e.Exception.Message}";
+            lock (_lock)
+            {
+                if (_capture == sender)
+                {
+                    _error = msg;
+                    _running = false;
+                }
+            }
+            _log("warn", msg);
+        }
+    }
+
+    private void OnDataAvailable(object? sender, WaveInEventArgs e)
+    {
+        if (e.BytesRecorded <= 0) return;
+
+        List<byte[]>? ready = null;
         lock (_lock)
         {
-            _proc = proc;
-            _listener = listener;
-            _cts = cts;
-            _running = true;
-            _device = dev;
-            _bitrate = br;
-            _error = "";
-            _startedAt = DateTime.UtcNow;
-            _bytesSent = 0;
-            _recent.Clear();
-        }
+            if (!_running || _capture != sender) return;
+            _lastDataTicks = Environment.TickCount64;
 
-        _ = Task.Run(() => AcceptLoopAsync(listener, br, cts.Token));
-        _ = Task.Run(() => PumpStdoutAsync(proc, cts.Token));
-        return new JsonObject { ["ok"] = true, ["status"] = Status() };
-    }
+            int bytesPerSample = _srcBits / 8;
+            int blockAlign = _srcChannels * bytesPerSample;
+            if (blockAlign <= 0) return;
+            int frames = e.BytesRecorded / blockAlign;
+            if (frames <= 0) return;
 
-    private async Task AcceptLoopAsync(TcpListener listener, string bitrate, CancellationToken ct)
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            try
+            var buf = e.Buffer;
+            _inL.Clear();
+            _inR.Clear();
+            for (int i = 0; i < frames; i++)
             {
-                var client = await listener.AcceptTcpClientAsync(ct);
-                _ = Task.Run(() => HandleClientAsync(client, bitrate, ct));
-            }
-            catch { break; }
-        }
-    }
-
-    private async Task HandleClientAsync(TcpClient client, string bitrate, CancellationToken ct)
-    {
-        using var _ = client;
-        client.NoDelay = true;
-        var ns = client.GetStream();
-        try
-        {
-            var hdrBuf = new byte[4096];
-            int n = await ns.ReadAsync(hdrBuf, ct);
-            if (n <= 0) return;
-            var reqText = Encoding.ASCII.GetString(hdrBuf, 0, n);
-            var firstLine = reqText.Split('\n')[0].Trim();
-            var parts = firstLine.Split(' ');
-            if (parts.Length < 2) return;
-            var method = parts[0].ToUpperInvariant();
-            var path = parts[1].Split('?')[0];
-
-            if (path == "/health")
-            {
-                var body = Encoding.UTF8.GetBytes("{\"ok\":true}");
-                var resp = $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n";
-                await ns.WriteAsync(Encoding.ASCII.GetBytes(resp), ct);
-                if (method != "HEAD") await ns.WriteAsync(body, ct);
-                return;
-            }
-            if (path != "/pc.mp3")
-            {
-                await ns.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), ct);
-                return;
+                int off = i * blockAlign;
+                float l = ReadSample(buf, off, _srcBits, _srcIsFloat);
+                float r = _srcChannels >= 2 ? ReadSample(buf, off + bytesPerSample, _srcBits, _srcIsFloat) : l;
+                _inL.Add(l);
+                _inR.Add(r);
             }
 
-            var hdr = $"HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nCache-Control: no-store, no-cache\r\nicy-name: YaJarvis PC Audio\r\nicy-br: {bitrate.TrimEnd('k')}\r\nConnection: close\r\n\r\n";
-            await ns.WriteAsync(Encoding.ASCII.GetBytes(hdr), ct);
-            if (method == "HEAD") return;
-
-            var ch = System.Threading.Channels.Channel.CreateBounded<byte[]>(
-                new System.Threading.Channels.BoundedChannelOptions(64)
+            if (_srcRate == OutRate)
+            {
+                for (int i = 0; i < frames; i++)
                 {
-                    FullMode = System.Threading.Channels.BoundedChannelFullMode.DropOldest
-                });
-
-            List<byte[]> burst;
-            lock (_lock)
-            {
-                burst = _recent.ToList();
-                _clients.Add(ch);
-            }
-            try
-            {
-                foreach (var b in burst)
-                    await ns.WriteAsync(b, ct);
-                await ns.FlushAsync(ct);
-
-                await foreach (var chunk in ch.Reader.ReadAllAsync(ct))
-                {
-                    if (chunk.Length == 0) break;
-                    await ns.WriteAsync(chunk, ct);
+                    WriteStereoSample(_inL[i], _inR[i], ref ready);
                 }
+                _srcPos = 0;
+                _havePrev = false;
             }
-            finally
+            else
             {
-                lock (_lock) _clients.Remove(ch);
-            }
-        }
-        catch { }
-    }
-
-    private async Task PumpStdoutAsync(Process proc, CancellationToken ct)
-    {
-        var buf = new byte[4096];
-        try
-        {
-            var stream = proc.StandardOutput.BaseStream;
-            while (!ct.IsCancellationRequested)
-            {
-                int n = await stream.ReadAsync(buf, ct);
-                if (n <= 0)
+                double step = _srcRate / (double)OutRate;
+                double cursor = _srcPos;
+                while ((int)cursor < frames)
                 {
-                    if (proc.HasExited)
+                    int i0 = (int)cursor;
+                    float frac = (float)(cursor - i0);
+                    float l, r;
+                    if (i0 == 0 && _havePrev)
                     {
-                        var errTxt = "";
-                        try { errTxt = (await proc.StandardError.ReadToEndAsync()).Trim(); } catch { }
-                        if (errTxt.Length > 240) errTxt = errTxt[^240..];
-                        lock (_lock)
-                        {
-                            if (_running) _error = string.IsNullOrEmpty(errTxt) ? "Поток ffmpeg завершился" : errTxt;
-                        }
+                        l = _lastL + (_inL[0] - _lastL) * frac;
+                        r = _lastR + (_inR[0] - _lastR) * frac;
                     }
-                    break;
+                    else if (i0 + 1 < frames)
+                    {
+                        l = _inL[i0] + (_inL[i0 + 1] - _inL[i0]) * frac;
+                        r = _inR[i0] + (_inR[i0 + 1] - _inR[i0]) * frac;
+                    }
+                    else
+                    {
+                        l = _inL[i0];
+                        r = _inR[i0];
+                    }
+                    WriteStereoSample(l, r, ref ready);
+                    cursor += step;
                 }
-                var chunk = new byte[n];
-                Buffer.BlockCopy(buf, 0, chunk, 0, n);
-                List<System.Threading.Channels.Channel<byte[]>> clients;
+                _srcPos = cursor - frames;
+                _lastL = _inL[frames - 1];
+                _lastR = _inR[frames - 1];
+                _havePrev = true;
+            }
+        }
+
+        if (ready is not null)
+        {
+            foreach (var chunk in ready)
+                _onPcm48k(chunk);
+        }
+    }
+
+    private void WriteStereoSample(float l, float r, ref List<byte[]>? ready)
+    {
+        short sl = (short)Math.Clamp((int)MathF.Round(l * 32767f), short.MinValue, short.MaxValue);
+        short sr = (short)Math.Clamp((int)MathF.Round(r * 32767f), short.MinValue, short.MaxValue);
+        _outBuf[_outPos++] = (byte)(sl & 0xFF);
+        _outBuf[_outPos++] = (byte)((sl >> 8) & 0xFF);
+        _outBuf[_outPos++] = (byte)(sr & 0xFF);
+        _outBuf[_outPos++] = (byte)((sr >> 8) & 0xFF);
+        if (_outPos >= FrameBytes)
+        {
+            var chunk = new byte[FrameBytes];
+            Buffer.BlockCopy(_outBuf, 0, chunk, 0, FrameBytes);
+            _outPos = 0;
+
+            double sq = 0;
+            for (int i = 0; i < FrameBytes; i += 2)
+            {
+                short s = (short)(chunk[i] | (chunk[i + 1] << 8));
+                double n = s / 32768.0;
+                sq += n * n;
+            }
+            _txLevel = Math.Clamp((float)Math.Sqrt(sq / (FrameSamples * 2)) * 2.8f, 0f, 1f);
+            _framesSent++;
+            _bytesSent += FrameBytes;
+            (ready ??= new List<byte[]>(4)).Add(chunk);
+        }
+    }
+
+    private static float ReadSample(byte[] buf, int off, int bits, bool isFloat)
+    {
+        if (isFloat && bits == 32)
+            return Math.Clamp(BitConverter.ToSingle(buf, off), -1f, 1f);
+        if (bits == 16)
+            return BitConverter.ToInt16(buf, off) / 32768f;
+        if (bits == 24)
+        {
+            int v = buf[off] | (buf[off + 1] << 8) | ((sbyte)buf[off + 2] << 16);
+            return v / 8388608f;
+        }
+        if (bits == 32)
+            return BitConverter.ToInt32(buf, off) / 2147483648f;
+        return 0f;
+    }
+
+    private async Task KeepaliveLoopAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                bool emitSilence = false;
                 lock (_lock)
                 {
-                    _bytesSent += n;
-                    _recent.Enqueue(chunk);
-                    while (_recent.Count > MaxRecent) _recent.Dequeue();
-                    clients = _clients.ToList();
+                    if (!_running) break;
+                    // WASAPI Loopback перестаёт слать данные на паузе: отправляем тихий 20-мс кадр,
+                    // чтобы ALSA / мультирум на колонке не обрывался.
+                    if (Environment.TickCount64 - _lastDataTicks > 80)
+                    {
+                        _txLevel *= 0.6f;
+                        _framesSent++;
+                        _bytesSent += FrameBytes;
+                        emitSilence = true;
+                    }
                 }
-                foreach (var ch in clients) ch.Writer.TryWrite(chunk);
+                if (emitSilence)
+                    _onPcm48k(SilenceFrame);
             }
         }
-        catch { }
-        finally
-        {
-            List<System.Threading.Channels.Channel<byte[]>> clients;
-            lock (_lock)
-            {
-                if (_proc == proc) _running = false;
-                clients = _clients.ToList();
-                _clients.Clear();
-            }
-            foreach (var ch in clients) ch.Writer.TryComplete();
-        }
+        catch (OperationCanceledException) { }
     }
 
     public JsonObject Stop()
     {
-        Process? proc;
-        TcpListener? listener;
+        IWaveIn? cap;
+        MMDevice? mm;
         CancellationTokenSource? cts;
-        List<System.Threading.Channels.Channel<byte[]>> clients;
         lock (_lock)
         {
             _running = false;
-            proc = _proc; _proc = null;
-            listener = _listener; _listener = null;
-            cts = _cts; _cts = null;
-            clients = _clients.ToList();
-            _clients.Clear();
-            _recent.Clear();
+            _txLevel = 0;
+            cap = _capture; _capture = null;
+            mm = _mmDevice; _mmDevice = null;
+            cts = _keepaliveCts; _keepaliveCts = null;
         }
         try { cts?.Cancel(); } catch { }
-        foreach (var ch in clients) ch.Writer.TryComplete();
-        try { listener?.Stop(); } catch { }
-        if (proc is not null)
+        if (cap is not null)
         {
-            try { if (!proc.HasExited) proc.Kill(true); proc.WaitForExit(1500); } catch { }
-            try { proc.Dispose(); } catch { }
+            try
+            {
+                cap.DataAvailable -= OnDataAvailable;
+                cap.RecordingStopped -= OnRecordingStopped;
+                cap.StopRecording();
+            }
+            catch { }
+            try { cap.Dispose(); } catch { }
         }
-        cts?.Dispose();
+        try { mm?.Dispose(); } catch { }
+        try { cts?.Dispose(); } catch { }
         return new JsonObject { ["ok"] = true, ["status"] = Status() };
     }
 
